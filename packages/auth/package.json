@@ -1,0 +1,24 @@
+{
+  "name": "@revenue-calc/auth",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    },
+    "./*": {
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {},
+  "dependencies": {
+    "@revenue-calc/db": "workspace:*",
+    "@revenue-calc/env": "workspace:*",
+    "better-auth": "catalog:",
+    "dotenv": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@revenue-calc/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

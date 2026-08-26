@@ -1,0 +1,61 @@
+{
+  "name": "revenue-calc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Egyptian savings certificates & multi-currency portfolio revenue tracker — simple-interest accrual, payout alerts, break-now switch decisions, encrypted at rest",
+  "keywords": [
+    "better-auth",
+    "certificates",
+    "drizzle",
+    "egypt",
+    "finance",
+    "hono",
+    "portfolio",
+    "postgres",
+    "revenue",
+    "tanstack-start",
+    "term-deposits"
+  ],
+  "license": "MIT",
+  "author": "Beshoi Emad",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "check-types": "turbo run check-types",
+    "dev:web": "turbo run dev -F web --",
+    "dev:server": "turbo run dev -F server --",
+    "db:push": "turbo run db:push -F @revenue-calc/db --",
+    "db:studio": "turbo run db:studio -F @revenue-calc/db --",
+    "db:generate": "turbo run db:generate -F @revenue-calc/db --",
+    "db:migrate": "turbo run db:migrate -F @revenue-calc/db --",
+    "db:start": "docker compose up -d postgres",
+    "db:watch": "docker compose up postgres",
+    "db:stop": "docker compose stop postgres",
+    "db:down": "docker compose down postgres",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "check": "oxlint && oxfmt --write"
+  },
+  "dependencies": {
+    "@revenue-calc/env": "workspace:*",
+    "dotenv": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@revenue-calc/config": "workspace:*",
+    "@types/node": "catalog:",
+    "lefthook": "^2.1.10",
+    "oxfmt": "^0.63.0",
+    "oxlint": "^1.78.0",
+    "turbo": "^2.10.7",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@11.1.2"
+}

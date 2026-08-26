@@ -1,0 +1,3 @@
+{
+  "extends": "@revenue-calc/config/tsconfig.base.json"
+}
