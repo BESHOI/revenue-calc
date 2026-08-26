@@ -6,6 +6,7 @@ import Header from "../components/header";
 
 import appCss from "../index.css?url";
 
+// oxlint-disable-next-line typescript/no-empty-object-type, typescript/no-empty-interface
 export interface RouterAppContext {}
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({

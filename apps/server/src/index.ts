@@ -1,3 +1,4 @@
+import { serve } from "@hono/node-server";
 import { auth } from "@revenue-calc/auth";
 import { env } from "@revenue-calc/env/server";
 import { Hono } from "hono";
@@ -22,8 +23,6 @@ app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.get("/", (c) => {
   return c.text("OK");
 });
-
-import { serve } from "@hono/node-server";
 
 serve(
   {
