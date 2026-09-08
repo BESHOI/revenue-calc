@@ -1,14 +1,19 @@
 import { Toaster } from "@revenue-calc/ui/components/sonner";
+import type { QueryClient } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { ThemeProvider } from "next-themes";
 
 import Header from "../components/header";
+import type { orpc } from "../utils/orpc";
 
 import appCss from "../index.css?url";
 
-// oxlint-disable-next-line typescript/no-empty-object-type, typescript/no-empty-interface
-export interface RouterAppContext {}
+export interface RouterAppContext {
+  orpc: typeof orpc;
+  queryClient: QueryClient;
+}
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
   head: () => ({
@@ -50,6 +55,7 @@ function RootDocument() {
           <Toaster richColors />
         </ThemeProvider>
         <TanStackRouterDevtools position="bottom-left" />
+        <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         <Scripts />
       </body>
     </html>
