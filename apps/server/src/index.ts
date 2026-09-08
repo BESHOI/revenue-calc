@@ -1,35 +1,86 @@
 import { serve } from "@hono/node-server";
+import { OpenAPIHandler } from "@orpc/openapi/fetch";
+import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
+import { onError } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
+import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
+import { createContext } from "@revenue-calc/api/context";
+import { appRouter } from "@revenue-calc/api/routers/index";
 import { auth } from "@revenue-calc/auth";
 import { env } from "@revenue-calc/env/server";
-import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { requestId } from "hono/request-id";
+import { secureHeaders } from "hono/secure-headers";
 
-const app = new Hono();
+import { factory } from "./factory";
+import certs from "./features/certs";
+import user from "./features/user";
+import { authMiddleware } from "./middleware/auth";
+import { rateLimitMiddleware } from "./middleware/rate-limit";
+import health from "./routes/health";
 
-app.use(logger());
-app.use(
-  "/*",
-  cors({
-    origin: env.CORS_ORIGIN,
-    allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization"],
-    credentials: true,
-  }),
-);
-
-app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
-
-app.get("/", (c) => {
-  return c.text("OK");
+export const apiHandler = new OpenAPIHandler(appRouter, {
+  plugins: [
+    new OpenAPIReferencePlugin({
+      schemaConverters: [new ZodToJsonSchemaConverter()],
+      docsTitle: "Revenue Calc API",
+      docsConfig: { theme: "elysiajs" },
+      specGenerateOptions: {
+        info: {
+          title: "Revenue Calc API",
+          version: "0.1.0",
+          description: "Egyptian savings certificates & multi-currency portfolio revenue tracker",
+        },
+      },
+    }),
+  ],
+  interceptors: [onError((error) => console.error(error))],
+});
+export const rpcHandler = new RPCHandler(appRouter, {
+  interceptors: [onError((error) => console.error(error))],
 });
 
-serve(
-  {
-    fetch: app.fetch,
-    port: 3000,
-  },
-  (info) => {
-    console.log(`Server is running on http://localhost:${info.port}`);
-  },
-);
+export const app = factory
+  .createApp()
+  .use(requestId())
+  .use(logger())
+  .use(secureHeaders())
+  .use(rateLimitMiddleware)
+  .use(
+    "/*",
+    cors({
+      origin: env.CORS_ORIGIN,
+      allowMethods: ["GET", "POST", "OPTIONS"],
+      allowHeaders: ["Content-Type", "Authorization"],
+      credentials: true,
+    }),
+  )
+  .use("*", authMiddleware)
+  .use("/*", async (c, next) => {
+    const context = await createContext({ context: c });
+    const rpcResult = await rpcHandler.handle(c.req.raw, { prefix: "/rpc", context });
+    if (rpcResult.matched) return c.newResponse(rpcResult.response.body, rpcResult.response);
+    // Security: gate docs in production (remove condition to make public)
+    if (env.NODE_ENV !== "production") {
+      const apiResult = await apiHandler.handle(c.req.raw, { prefix: "/api-reference", context });
+      if (apiResult.matched) return c.newResponse(apiResult.response.body, apiResult.response);
+    }
+    await next();
+  })
+  .on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw))
+  .get("/", (c) => c.text("OK"))
+  .route("/health", health)
+  .route("/certs", certs)
+  .route("/", user);
+
+export type AppType = typeof app;
+
+app.onError((err, c) => {
+  console.error(err);
+  return c.json({ error: { code: "INTERNAL_ERROR", message: "Internal Server Error" } }, 500);
+});
+
+app.notFound((c) => c.json({ error: { code: "NOT_FOUND", message: `Not found: ${c.req.path}` } }, 404));
+
+serve({ fetch: app.fetch, port: 3000 }, (info) => console.log(`Server is running on http://localhost:${info.port}`));
