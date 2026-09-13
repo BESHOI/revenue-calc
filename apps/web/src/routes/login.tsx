@@ -9,6 +9,7 @@ import * as z from "zod";
 
 import SignUpForm from "@/components/sign-up-form";
 import { authClient } from "@/lib/auth-client";
+import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/login")({
   component: RouteComponent,
@@ -30,9 +31,9 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
   const form = useForm({
     defaultValues: { email: "", password: "" },
     validators: {
-      onSubmit: z.object({ email: z.email("Invalid email address"), password: z.string() }).superRefine((val, ctx) => {
+      onSubmit: z.object({ email: z.email(m.auth_invalid_email()), password: z.string() }).superRefine((val, ctx) => {
         if (mode === "password" && (!val.password || val.password.length < 8)) {
-          ctx.addIssue({ code: "custom", message: "Password must be at least 8 characters", path: ["password"] });
+          ctx.addIssue({ code: "custom", message: m.auth_password_min(), path: ["password"] });
         }
       }),
     },
@@ -48,18 +49,18 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
           name: derived,
           callbackURL: "/dashboard",
         });
-        if (error) toast.error(error.message || "Failed to send link");
-        else toast.success("Check email for magic link (or server log in dev)");
+        if (error) toast.error(error.message || m.auth_failed_send());
+        else toast.success(m.auth_check_email());
       } else {
         await authClient.signIn.email(
           { email: value.email, password: value.password! },
           {
             onSuccess: () => {
-              toast.success("Sign in successful");
+              toast.success(m.auth_sign_in_success());
               navigate({ to: "/dashboard" });
             },
             onError: (err) => {
-              toast.error(err.error.message || "Sign in failed");
+              toast.error(err.error.message || m.auth_sign_in_failed());
             },
           },
         );
@@ -69,9 +70,9 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
 
   return (
     <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-2 text-center text-3xl font-bold">Welcome Back</h1>
+      <h1 className="mb-2 text-center text-3xl font-bold">{m.auth_welcome_back()}</h1>
       <p className="text-muted-foreground mb-6 text-center text-sm">
-        {mode === "magic" ? "Enter email to get magic link" : "Enter email and password"}
+        {mode === "magic" ? m.auth_enter_magic() : m.auth_enter_password()}
       </p>
 
       <form
@@ -87,7 +88,7 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
               const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
               return (
                 <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor={field.name}>Email</FieldLabel>
+                  <FieldLabel htmlFor={field.name}>{m.common_email()}</FieldLabel>
                   <Input
                     id={field.name}
                     type="email"
@@ -110,7 +111,7 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
                 const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
                 return (
                   <Field data-invalid={isInvalid}>
-                    <FieldLabel htmlFor={field.name}>Password</FieldLabel>
+                    <FieldLabel htmlFor={field.name}>{m.common_password()}</FieldLabel>
                     <Input
                       id={field.name}
                       type="password"
@@ -134,11 +135,11 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
               <Button type="submit" className="w-full" disabled={!canSubmit || isSubmitting}>
                 {isSubmitting
                   ? mode === "magic"
-                    ? "Sending..."
-                    : "Signing in..."
+                    ? m.auth_sending()
+                    : m.auth_signing_in()
                   : mode === "magic"
-                    ? "Send magic link"
-                    : "Sign In with password"}
+                    ? m.auth_send_magic_link()
+                    : m.auth_sign_in_password()}
               </Button>
             )}
           </form.Subscribe>
@@ -148,14 +149,14 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
             className="w-full"
             onClick={() => setMode(mode === "magic" ? "password" : "magic")}
           >
-            {mode === "magic" ? "Use password instead" : "Use magic link instead"}
+            {mode === "magic" ? m.auth_use_password() : m.auth_use_magic()}
           </Button>
         </div>
       </form>
 
       <div className="mt-4 text-center">
         <Button variant="link" onClick={onSwitchToSignUp} className="text-indigo-600 hover:text-indigo-800">
-          Need an account? Sign Up
+          {m.auth_need_account()}
         </Button>
       </div>
     </div>

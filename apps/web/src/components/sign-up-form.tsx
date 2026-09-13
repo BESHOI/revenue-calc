@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import * as z from "zod";
 
 import { authClient } from "@/lib/auth-client";
+import { m } from "@/paraglide/messages";
 
 import Loader from "./loader";
 
@@ -21,13 +22,13 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
     validators: {
       onSubmit: z
         .object({
-          name: z.string().min(2, "Name must be at least 2 characters"),
-          email: z.email("Invalid email address"),
+          name: z.string().min(2, m.auth_name_min()),
+          email: z.email(m.auth_invalid_email()),
           password: z.string(),
         })
         .superRefine((val, ctx) => {
           if (mode === "password" && (!val.password || val.password.length < 8)) {
-            ctx.addIssue({ code: "custom", message: "Password must be at least 8 characters", path: ["password"] });
+            ctx.addIssue({ code: "custom", message: m.auth_password_min(), path: ["password"] });
           }
         }),
     },
@@ -44,18 +45,18 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           name: nameToSend,
           callbackURL: "/dashboard",
         });
-        if (error) toast.error(error.message || "Failed to send link");
-        else toast.success("Check email for magic link (or server log in dev)");
+        if (error) toast.error(error.message || m.auth_failed_send());
+        else toast.success(m.auth_check_email());
       } else {
         await authClient.signUp.email(
           { email: value.email, password: value.password!, name: value.name },
           {
             onSuccess: () => {
               navigate({ to: "/dashboard" });
-              toast.success("Sign up successful");
+              toast.success(m.auth_sign_up_success());
             },
             onError: (error) => {
-              toast.error(error.error.message || error.error.statusText);
+              toast.error(error.error.message || m.auth_sign_up_failed());
             },
           },
         );
@@ -67,7 +68,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
 
   return (
     <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-6 text-center text-3xl font-bold">Create Account</h1>
+      <h1 className="mb-6 text-center text-3xl font-bold">{m.auth_create_account()}</h1>
 
       <form
         onSubmit={(e) => {
@@ -82,7 +83,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
               const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
               return (
                 <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor={field.name}>Name</FieldLabel>
+                  <FieldLabel htmlFor={field.name}>{m.common_name()}</FieldLabel>
                   <Input
                     id={field.name}
                     value={field.state.value}
@@ -102,7 +103,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
               const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
               return (
                 <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor={field.name}>Email</FieldLabel>
+                  <FieldLabel htmlFor={field.name}>{m.common_email()}</FieldLabel>
                   <Input
                     id={field.name}
                     type="email"
@@ -125,7 +126,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                 const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
                 return (
                   <Field data-invalid={isInvalid}>
-                    <FieldLabel htmlFor={field.name}>Password</FieldLabel>
+                    <FieldLabel htmlFor={field.name}>{m.common_password()}</FieldLabel>
                     <Input
                       id={field.name}
                       type="password"
@@ -149,11 +150,11 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
               <Button type="submit" className="w-full" disabled={!canSubmit || isSubmitting}>
                 {isSubmitting
                   ? mode === "magic"
-                    ? "Sending..."
-                    : "Submitting..."
+                    ? m.auth_sending()
+                    : m.common_submitting()
                   : mode === "magic"
-                    ? "Send magic link"
-                    : "Sign Up"}
+                    ? m.auth_send_magic_link()
+                    : m.auth_sign_up()}
               </Button>
             )}
           </form.Subscribe>
@@ -163,14 +164,14 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
             className="w-full"
             onClick={() => setMode(mode === "magic" ? "password" : "magic")}
           >
-            {mode === "magic" ? "Use password instead" : "Use magic link instead"}
+            {mode === "magic" ? m.auth_use_password() : m.auth_use_magic()}
           </Button>
         </div>
       </form>
 
       <div className="mt-4 text-center">
         <Button variant="link" onClick={onSwitchToSignIn} className="text-indigo-600 hover:text-indigo-800">
-          Already have an account? Sign In
+          {m.auth_have_account()}
         </Button>
       </div>
     </div>

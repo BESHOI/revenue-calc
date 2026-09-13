@@ -1,11 +1,15 @@
 import { Link } from "@tanstack/react-router";
 
+import { m } from "@/paraglide/messages";
+
+import LanguageSwitcher from "./language-switcher";
 import UserMenu from "./user-menu";
 
 export default function Header() {
+  // Canonical paths: the router `rewrite` maps them to localized URLs.
   const links = [
-    { to: "/", label: "Home" },
-    { to: "/dashboard", label: "Dashboard" },
+    { to: "/", label: m.nav_home() },
+    { to: "/dashboard", label: m.dashboard_title() },
   ] as const;
 
   return (
@@ -21,6 +25,7 @@ export default function Header() {
           })}
         </nav>
         <div className="flex items-center gap-2">
+          <LanguageSwitcher />
           <UserMenu />
         </div>
       </div>

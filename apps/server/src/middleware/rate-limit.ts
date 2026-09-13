@@ -1,4 +1,5 @@
 import { factory } from "../factory";
+import { m } from "../paraglide/messages.js";
 
 // Simple in-memory rate limit: 100 req / 60s per IP
 const rateLimitMap = new Map<string, { count: number; reset: number }>();
@@ -12,7 +13,7 @@ export const rateLimitMiddleware = factory.createMiddleware(async (c, next) => {
   } else {
     entry.count += 1;
     if (entry.count > 100) {
-      return c.json({ error: { code: "RATE_LIMITED", message: "Too many requests" } }, 429);
+      return c.json({ error: { code: "RATE_LIMITED", message: m.server_rate_limited() } }, 429);
     }
   }
   await next();

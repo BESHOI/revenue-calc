@@ -6,6 +6,8 @@ import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { ThemeProvider } from "next-themes";
 
 import Header from "../components/header";
+import { m } from "../paraglide/messages";
+import { getLocale, getTextDirection } from "../paraglide/runtime";
 import type { orpc } from "../utils/orpc";
 
 import appCss from "../index.css?url";
@@ -26,7 +28,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "My App",
+        title: m.app_title(),
       },
     ],
     links: [
@@ -42,7 +44,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 
 function RootDocument() {
   return (
-    <html lang="en" suppressHydrationWarning>
+    // `lang`/`dir` render server-side from the request locale (server.ts
+    // middleware) and stay in sync on locale switches, which use a full
+    // document navigation via `setLocale()`. `dir` covers RTL (ar).
+    <html lang={getLocale()} dir={getTextDirection()} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

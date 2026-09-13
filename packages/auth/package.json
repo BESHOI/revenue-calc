@@ -11,6 +11,7 @@
   },
   "scripts": {},
   "dependencies": {
+    "@better-auth/i18n": "1.7.1",
     "@revenue-calc/db": "workspace:*",
     "@revenue-calc/env": "workspace:*",
     "better-auth": "catalog:",

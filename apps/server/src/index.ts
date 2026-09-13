@@ -17,7 +17,9 @@ import { factory } from "./factory";
 import certs from "./features/certs";
 import user from "./features/user";
 import { authMiddleware } from "./middleware/auth";
+import { i18nMiddleware } from "./middleware/i18n";
 import { rateLimitMiddleware } from "./middleware/rate-limit";
+import { m } from "./paraglide/messages.js";
 import health from "./routes/health";
 
 export const apiHandler = new OpenAPIHandler(appRouter, {
@@ -44,6 +46,7 @@ export const rpcHandler = new RPCHandler(appRouter, {
 export const app = factory
   .createApp()
   .use(requestId())
+  .use(i18nMiddleware)
   .use(logger())
   .use(secureHeaders())
   .use(rateLimitMiddleware)
@@ -69,7 +72,7 @@ export const app = factory
     await next();
   })
   .on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw))
-  .get("/", (c) => c.text("OK"))
+  .get("/", (c) => c.text(m.server_ok()))
   .route("/health", health)
   .route("/certs", certs)
   .route("/", user);
@@ -78,9 +81,9 @@ export type AppType = typeof app;
 
 app.onError((err, c) => {
   console.error(err);
-  return c.json({ error: { code: "INTERNAL_ERROR", message: "Internal Server Error" } }, 500);
+  return c.json({ error: { code: "INTERNAL_ERROR", message: m.server_internal_error() } }, 500);
 });
 
-app.notFound((c) => c.json({ error: { code: "NOT_FOUND", message: `Not found: ${c.req.path}` } }, 404));
+app.notFound((c) => c.json({ error: { code: "NOT_FOUND", message: m.server_not_found() } }, 404));
 
 serve({ fetch: app.fetch, port: 3000 }, (info) => console.log(`Server is running on http://localhost:${info.port}`));

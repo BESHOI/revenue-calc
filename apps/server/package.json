@@ -3,10 +3,11 @@
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "build": "tsdown",
+    "paraglide": "paraglide-js compile --project ../../project.inlang --outdir ./src/paraglide --emit-ts-declarations --strategy cookie preferredLanguage baseLocale",
+    "build": "pnpm paraglide && tsdown",
     "check-types": "tsc -b",
     "compile": "bun build --compile --minify --sourcemap --bytecode ./src/index.ts --outfile server",
-    "dev": "tsx watch src/index.ts",
+    "dev": "pnpm paraglide && tsx watch src/index.ts",
     "start": "node dist/index.mjs"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@inlang/paraglide-js": "^2.25.2",
     "@revenue-calc/config": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "^0.22.14",

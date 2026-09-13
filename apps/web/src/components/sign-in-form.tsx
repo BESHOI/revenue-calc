@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import * as z from "zod";
 
 import { authClient } from "@/lib/auth-client";
+import { m } from "@/paraglide/messages";
 
 import Loader from "./loader";
 
@@ -32,18 +33,18 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
             navigate({
               to: "/dashboard",
             });
-            toast.success("Sign in successful");
+            toast.success(m.auth_sign_in_success());
           },
           onError: (error) => {
-            toast.error(error.error.message || error.error.statusText);
+            toast.error(error.error.message || m.auth_sign_in_failed());
           },
         },
       );
     },
     validators: {
       onSubmit: z.object({
-        email: z.email("Invalid email address"),
-        password: z.string().min(8, "Password must be at least 8 characters"),
+        email: z.email(m.auth_invalid_email()),
+        password: z.string().min(8, m.auth_password_min()),
       }),
     },
   });
@@ -54,7 +55,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
 
   return (
     <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-6 text-center text-3xl font-bold">Welcome Back</h1>
+      <h1 className="mb-6 text-center text-3xl font-bold">{m.auth_welcome_back()}</h1>
 
       <form
         onSubmit={(e) => {
@@ -69,7 +70,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
               const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
               return (
                 <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor={field.name}>Email</FieldLabel>
+                  <FieldLabel htmlFor={field.name}>{m.common_email()}</FieldLabel>
                   <Input
                     id={field.name}
                     name={field.name}
@@ -92,7 +93,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
               const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
               return (
                 <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor={field.name}>Password</FieldLabel>
+                  <FieldLabel htmlFor={field.name}>{m.common_password()}</FieldLabel>
                   <Input
                     id={field.name}
                     name={field.name}
@@ -113,7 +114,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button type="submit" className="w-full" disabled={!canSubmit || isSubmitting}>
-              {isSubmitting ? "Submitting..." : "Sign In"}
+              {isSubmitting ? m.common_submitting() : m.auth_sign_in()}
             </Button>
           )}
         </form.Subscribe>
@@ -121,7 +122,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
 
       <div className="mt-4 text-center">
         <Button variant="link" onClick={onSwitchToSignUp} className="text-indigo-600 hover:text-indigo-800">
-          Need an account? Sign Up
+          {m.auth_need_account()}
         </Button>
       </div>
     </div>

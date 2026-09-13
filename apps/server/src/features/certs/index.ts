@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { insertCertSchema } from "@revenue-calc/db/schema/certs";
 
 import { factory } from "../../factory";
+import { m } from "../../paraglide/messages.js";
 import { certService } from "./service";
 
 const certs = factory
@@ -9,7 +10,11 @@ const certs = factory
   .post(
     "/",
     zValidator("json", insertCertSchema, (result, c) => {
-      if (!result.success) return c.json({ error: { code: "VALIDATION_ERROR", details: result.error.issues } }, 400);
+      if (!result.success)
+        return c.json(
+          { error: { code: "VALIDATION_ERROR", message: m.server_validation_error(), details: result.error.issues } },
+          400,
+        );
     }),
     async (c) => {
       const data = c.req.valid("json");

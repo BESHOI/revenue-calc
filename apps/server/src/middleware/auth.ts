@@ -1,6 +1,7 @@
 import { auth } from "@revenue-calc/auth";
 
 import { factory } from "../factory";
+import { m } from "../paraglide/messages.js";
 
 // Protected by default: fails-closed. Add exact path or prefix to PUBLIC to open it.
 // Unknown routes -> 401
@@ -15,7 +16,7 @@ export const authMiddleware = factory.createMiddleware(async (c, next) => {
   }
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session) {
-    return c.json({ error: "Unauthorized", code: "AUTH_FAILED", message: "Authentication required" }, 401);
+    return c.json({ error: "Unauthorized", code: "AUTH_FAILED", message: m.server_unauthorized() }, 401);
   }
   c.set("user", session.user);
   c.set("session", session.session);

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import * as z from "zod";
 
 import { authClient } from "@/lib/auth-client";
+import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/_auth/settings")({
   component: RouteComponent,
@@ -21,32 +22,32 @@ function RouteComponent() {
     },
     validators: {
       onSubmit: z.object({
-        name: z.string().min(2, "Name must be at least 2 characters").max(50),
+        name: z.string().min(2, m.auth_name_min()).max(50),
       }),
     },
     onSubmit: async ({ value }) => {
       const { error } = await authClient.updateUser({ name: value.name });
-      if (error) toast.error(error.message || "Failed to update");
+      if (error) toast.error(error.message || m.auth_failed_update());
       else {
-        toast.success("Name updated");
+        toast.success(m.auth_name_updated());
         await refetch();
       }
     },
   });
 
-  if (isPending) return <div className="p-4">Loading...</div>;
-  if (!session) return <div className="p-4">Not authenticated</div>;
+  if (isPending) return <div className="p-4">{m.common_loading()}</div>;
+  if (!session) return <div className="p-4">{m.auth_not_authenticated()}</div>;
 
   return (
     <div className="mx-auto max-w-md p-6">
-      <h1 className="mb-2 text-2xl font-bold">Settings</h1>
-      <p className="text-muted-foreground mb-6 text-sm">
-        Update your profile. Name was auto-generated from email, you can change it here.
-      </p>
+      <h1 className="mb-2 text-2xl font-bold">{m.settings_title()}</h1>
+      <p className="text-muted-foreground mb-6 text-sm">{m.settings_description()}</p>
 
       <div className="mb-4 rounded-md border p-3 text-sm">
-        <div>Email: {session.user.email}</div>
-        <div className="text-muted-foreground">Current name: {session.user.name}</div>
+        <div>
+          {m.common_email()}: {session.user.email}
+        </div>
+        <div className="text-muted-foreground">{m.settings_current_name({ name: session.user.name })}</div>
       </div>
 
       <form
@@ -62,14 +63,14 @@ function RouteComponent() {
               const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
               return (
                 <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor={field.name}>Name</FieldLabel>
+                  <FieldLabel htmlFor={field.name}>{m.common_name()}</FieldLabel>
                   <Input
                     id={field.name}
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(e) => field.handleChange(e.target.value)}
                     aria-invalid={isInvalid}
-                    placeholder="Your name"
+                    placeholder={m.common_name()}
                   />
                   {isInvalid && <FieldError errors={field.state.meta.errors} />}
                 </Field>
@@ -81,7 +82,7 @@ function RouteComponent() {
           <form.Subscribe selector={(s) => ({ canSubmit: s.canSubmit, isSubmitting: s.isSubmitting })}>
             {({ canSubmit, isSubmitting }) => (
               <Button type="submit" className="w-full" disabled={!canSubmit || isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save"}
+                {isSubmitting ? m.settings_saving() : m.settings_save()}
               </Button>
             )}
           </form.Subscribe>
