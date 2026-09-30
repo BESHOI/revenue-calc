@@ -1,0 +1,202 @@
+{
+  "count": 28,
+  "researched": "2026-09-30",
+  "rows": [
+    {
+      "date": "2020-01-01",
+      "depositBps": 1225,
+      "event": "baseline: 2020 opens at end-2019 levels",
+      "lendingBps": 1325,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/external/no-2-2019_3_en.pdf"
+    },
+    {
+      "date": "2020-03-16",
+      "depositBps": 925,
+      "event": "unscheduled COVID cut -300bps (main op 9.75%)",
+      "lendingBps": 1025,
+      "sourceUrl": "https://www.hc-si.com/2020/03"
+    },
+    {
+      "date": "2020-09-24",
+      "depositBps": 875,
+      "event": "cut -50bps (main op 9.25%)",
+      "lendingBps": 975,
+      "sourceUrl": "https://www.cbe.org.eg/en/economic-research/statistics/overnight-deposit-and-lending-rate/historical-data"
+    },
+    {
+      "date": "2020-11-12",
+      "depositBps": 825,
+      "event": "cut -50bps (main op 8.75%)",
+      "lendingBps": 925,
+      "sourceUrl": "https://sis.gov.eg/en/media-center/news/egypts-central-bank-issues-le10b-in-t-bonds-monday"
+    },
+    {
+      "date": "2020-12-24",
+      "depositBps": 825,
+      "event": "hold",
+      "lendingBps": 925,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/news/english/press/mpc/mpc-press_98_en.pdf"
+    },
+    {
+      "date": "2021-12-31",
+      "depositBps": 825,
+      "event": "hold: all 2021 MPC meetings held; end-2021 unchanged",
+      "lendingBps": 925,
+      "sourceUrl": "https://www.cbe.org.eg/en/economic-research/statistics/overnight-deposit-and-lending-rate/historical-data"
+    },
+    {
+      "date": "2022-03-21",
+      "depositBps": 925,
+      "event": "special-meeting hike +100bps (main op 9.75%)",
+      "lendingBps": 1025,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/annual-report/annual-report-2021-2022.pdf"
+    },
+    {
+      "date": "2022-05-19",
+      "depositBps": 1125,
+      "event": "hike +200bps (main op 11.75%)",
+      "lendingBps": 1225,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/annual-report/annual-report-2021-2022.pdf"
+    },
+    {
+      "date": "2022-10-27",
+      "depositBps": 1325,
+      "event": "special-meeting hike +200bps (main op 13.75%), flexible FX",
+      "lendingBps": 1425,
+      "sourceUrl": "https://www.cbe.org.eg/en/news-publications/news/2022/10/press-release---october-27,-2022"
+    },
+    {
+      "date": "2022-12-22",
+      "depositBps": 1625,
+      "event": "hike +300bps (main op 16.75%)",
+      "lendingBps": 1725,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/annual-report/annual-report-2023-2024--en.pdf"
+    },
+    {
+      "date": "2023-02-02",
+      "depositBps": 1625,
+      "event": "hold",
+      "lendingBps": 1725,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/annual-report/annual-report-2023-2024--en.pdf"
+    },
+    {
+      "date": "2023-03-30",
+      "depositBps": 1825,
+      "event": "hike +200bps (main op 18.75%)",
+      "lendingBps": 1925,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/annual-report/annual-report-2023-2024--en.pdf"
+    },
+    {
+      "date": "2023-06-22",
+      "depositBps": 1825,
+      "event": "hold (main op 18.75%)",
+      "lendingBps": 1925,
+      "sourceUrl": "https://www.cbe.org.eg/en/news-publications/news/2023/06/22/17/52/mpc-press-release-22-june-2023"
+    },
+    {
+      "date": "2023-08-03",
+      "depositBps": 1925,
+      "event": "hike +100bps (main op 19.75%)",
+      "lendingBps": 2025,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/annual-report/annual-report-2023-2024--en.pdf"
+    },
+    {
+      "date": "2024-02-01",
+      "depositBps": 2125,
+      "event": "hike +200bps (main op 21.75%)",
+      "lendingBps": 2225,
+      "sourceUrl": "https://www.cbe.org.eg/en/news-publications/news/2024/02/01/17/37/press-release-%E2%80%93-february-1st,-2024"
+    },
+    {
+      "date": "2024-03-06",
+      "depositBps": 2725,
+      "event": "exceptional hike +600bps (main op 27.75%), EGP float",
+      "lendingBps": 2825,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/annual-report/annual-report-2023-2024--en.pdf"
+    },
+    {
+      "date": "2024-05-23",
+      "depositBps": 2725,
+      "event": "hold; held steady through Feb 2025 (7 meetings)",
+      "lendingBps": 2825,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/research/annual-report/annual-report-2023-2024--en.pdf"
+    },
+    {
+      "date": "2025-04-17",
+      "depositBps": 2500,
+      "event": "cut -225bps, first cut since Nov 2020 (main op 25.50%)",
+      "lendingBps": 2600,
+      "sourceUrl": "https://www.focus-economics.com/countries/egypt/news/monetary-policy/egypt-central-bank-meeting-17-04-2025-central-bank-of-egypt-cuts-rates-for-first-time-in-nearly-five-years-in-april"
+    },
+    {
+      "date": "2025-05-22",
+      "depositBps": 2400,
+      "event": "cut -100bps (main op 24.50%)",
+      "lendingBps": 2500,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/publication/monetary-policy-report/2025/monetary-policy-report---q2-2025.pdf"
+    },
+    {
+      "date": "2025-07-10",
+      "depositBps": 2400,
+      "event": "hold (main op 24.50%)",
+      "lendingBps": 2500,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/publication/monetary-policy-report/2025/monetary-policy-report---q2-2025.pdf"
+    },
+    {
+      "date": "2025-08-28",
+      "depositBps": 2200,
+      "event": "cut -200bps (main op 22.50%)",
+      "lendingBps": 2300,
+      "sourceUrl": "https://www.wam.ae/en/article/15qs9kj-egypt%E2%80%99s-central-bank-cuts-interest-rates"
+    },
+    {
+      "date": "2025-10-02",
+      "depositBps": 2100,
+      "event": "cut -100bps (main op 21.50%)",
+      "lendingBps": 2200,
+      "sourceUrl": "https://www.cbe.org.eg/en/news-publications/news/2025/10/02/14/43/mpc-press-release-2-october-2025"
+    },
+    {
+      "date": "2025-11-20",
+      "depositBps": 2100,
+      "event": "hold (7th 2025 meeting; inferred from 725bps cumulative 2025 easing)",
+      "lendingBps": 2200,
+      "sourceUrl": "https://www.cbe.org.eg/en/monetary-policy/mpc-meetings-schedule"
+    },
+    {
+      "date": "2025-12-25",
+      "depositBps": 2000,
+      "event": "cut -100bps, 5th 2025 cut, 725bps cumulative in 2025 (main op 20.50%)",
+      "lendingBps": 2100,
+      "sourceUrl": "https://www.cbe.org.eg/en/news-publications/news/2025/12/25/15/51/mpc-press-release-25-december-2025"
+    },
+    {
+      "date": "2026-02-12",
+      "depositBps": 1900,
+      "event": "cut -100bps (main op 19.50%) + reserve ratio 18% to 16%",
+      "lendingBps": 2000,
+      "sourceUrl": "https://www.cbe.org.eg/-/media/project/cbe/listing/publication/monetary-policy-report/2025/monetary-policy-report---mpr-q4-2025.pdf"
+    },
+    {
+      "date": "2026-04-02",
+      "depositBps": 1900,
+      "event": "hold at 19.00/20.00 (main op 19.50%)",
+      "lendingBps": 2000,
+      "sourceUrl": "https://www.cbe.org.eg/en/monetary-policy/mpc-meetings-schedule"
+    },
+    {
+      "date": "2026-05-21",
+      "depositBps": 1900,
+      "event": "hold at 19.00/20.00 (main op 19.50%)",
+      "lendingBps": 2000,
+      "sourceUrl": "https://www.cbe.org.eg/en/monetary-policy/mpc-meetings-schedule"
+    },
+    {
+      "date": "2026-07-09",
+      "depositBps": 1900,
+      "event": "hold at 19.00/20.00 (main op 19.50%)",
+      "lendingBps": 2000,
+      "sourceUrl": "https://www.cbe.org.eg/en/monetary-policy/mpc-meetings-schedule"
+    }
+  ]
+}
