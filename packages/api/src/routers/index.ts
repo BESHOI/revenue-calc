@@ -15,6 +15,9 @@ export const appRouter = {
           id: crypto.randomUUID(),
           userId: context.session?.user.id ?? "anonymous",
           ...input,
+          renewable: input.renewable ?? true,
+          wasRenewed: input.wasRenewed ?? false,
+          bankId: input.bankId ?? null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };

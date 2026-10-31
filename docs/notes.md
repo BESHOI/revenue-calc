@@ -46,6 +46,10 @@ Exclude if strict sourcing required.
 - **Overlaps between files**: FX agent re-found some USD rows already in history files (different sources = cross-confirmation). Dedupe on `(bank, product, from)` at seed time, don't double-insert.
 -
 
+## history page
+
+i think we will need a page to view history of certs like if this renmaed or auto renewed
+
 ## feedback
 
 I think i will need to make a feedback page, maybe voting system if needed
@@ -53,3 +57,47 @@ I think i will need to make a feedback page, maybe voting system if needed
 ## privacy && disclaimer
 
 we need to add pages for terms & conditions for app and certs if needed, privacy,security and disclaimer of any financial or legal liability.
+
+## Certificate service notes
+
+Moved here when the unused Hono `/certs` placeholder was removed.
+
+- Use a short id slice for display (`cert-a1b2c3d4`). If the name ever needs to be unique, use the full UUID instead. For a display name, the short version is fine.
+- Generate the name in the service, not in the database. A DB default cannot reference `id` or `createdAt`.
+- Generate the id before building the name, so both are available:
+
+  ```ts
+  const id = crypto.randomUUID();
+  const name = input.name?.trim() || `cert-${id.slice(0, 8)}`;
+  ```
+
+- `matureAt` is calculated from `startedAt + termMonths`. Open question: should the default term be 3 years?
+- `breakable` depends on time, so calculate it when reading, not when storing. Open question: can it be broken after 6 months, or is it automatically renewed by the bank within one day?
+- `wasRenewed` is set when a renewal is recorded. Open question: should a different term or rate force a renewal? For example, a 3-year certificate started in 2016 and matured in 2026.
+
+Join example for reading a certificate with its bank:
+
+```ts
+db.select({
+  certs,
+  bankName: banks.name,
+  bankPreviousName: banks.previousName,
+})
+  .from(certs)
+  .leftJoin(banks, eq(certs.bankId, banks.id));
+```
+
+Rate notes:
+
+- 1 bps = 0.01%
+- 100 bps = 1%
+- 2200 bps = 22%
+- 2250 bps = 22.5%
+
+`rateBps` is an integer so 22.5% becomes `2250`, with no floating-point rounding. To display it, divide by 100:
+
+```ts
+const percent = cert.rateBps / 100; // 2200 → 22
+```
+
+In finance, basis points are the standard way to talk about small rate differences. "The bank raised the rate by 25 bps" means 0.25%.

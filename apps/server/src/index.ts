@@ -14,7 +14,6 @@ import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 
 import { factory } from "./factory";
-import certs from "./features/certs";
 import user from "./features/user";
 import { authMiddleware } from "./middleware/auth";
 import { i18nMiddleware } from "./middleware/i18n";
@@ -74,7 +73,6 @@ export const app = factory
   .on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw))
   .get("/", (c) => c.text(m.server_ok()))
   .route("/health", health)
-  .route("/certs", certs)
   .route("/", user);
 
 export type AppType = typeof app;
