@@ -29,6 +29,7 @@
     "react-dom": "catalog:",
     "sonner": "catalog:",
     "tailwindcss": "catalog:",
+    "unpdf": "^2.2.3",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -18,7 +18,9 @@
     "@revenue-calc/auth": "workspace:*",
     "@revenue-calc/db": "workspace:*",
     "@revenue-calc/env": "workspace:*",
+    "date-fns": "^4.4.0",
     "dotenv": "catalog:",
+    "fflate": "^0.8.3",
     "zod": "catalog:"
   },
   "devDependencies": {
