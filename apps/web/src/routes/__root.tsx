@@ -5,7 +5,6 @@ import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanst
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { ThemeProvider } from "next-themes";
 
-import Header from "../components/header";
 import { m } from "../paraglide/messages";
 import { getLocale, getTextDirection } from "../paraglide/runtime";
 import type { orpc } from "../utils/orpc";
@@ -53,10 +52,7 @@ function RootDocument() {
       </head>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <div className="grid h-svh grid-rows-[auto_1fr]">
-            <Header />
-            <Outlet />
-          </div>
+          <Outlet />
           <Toaster richColors />
         </ThemeProvider>
         <TanStackRouterDevtools position="bottom-left" />

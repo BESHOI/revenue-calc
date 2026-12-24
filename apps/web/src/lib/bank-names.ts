@@ -1,0 +1,55 @@
+const arabicBankNames: Record<string, string> = {
+  nbe: "البنك الأهلي المصري",
+  "banque-misr": "بنك مصر",
+  cib: "البنك التجاري الدولي",
+  "housing-development": "بنك الإسكان والتعمير",
+  "banque-du-caire": "بنك القاهرة",
+  "suez-canal": "بنك قناة السويس",
+  alexbank: "بنك الإسكندرية",
+  "agricultural-bank": "البنك الزراعي المصري",
+  "arab-land": "بنك الأراضي المصرية العربي",
+  "industrial-development": "بنك التنمية الصناعية المصري",
+  "export-development": "بنك تنمية الصادرات المصري",
+  "united-bank": "البنك المتحد مصر",
+  aaib: "البنك العربي الإفريقي الدولي",
+  "arab-international": "البنك العربي الدولي",
+  aib: "بنك الاستثمار العربي",
+  "emirates-nbd": "بنك الإمارات دبي الوطني مصر",
+  adib: "بنك أبوظبي الإسلامي",
+  adcb: "بنك أبوظبي التجاري مصر",
+  fab: "بنك أبوظبي الأول",
+  citibank: "سيتي بنك مصر",
+  mashreq: "بنك المشرق مصر",
+  abk: "بنك الأهلي الكويتي مصر",
+  nbk: "بنك الكويت الوطني مصر",
+  qnb: "بنك QNB الأهلي",
+  saib: "بنك سايب",
+  "credit-agricole": "كريدي أجريكول مصر",
+  kfh: "بيت التمويل الكويتي مصر",
+  amex: "أمريكان إكسبريس مصر",
+  faisal: "بنك فيصل الإسلامي المصري",
+  "al-baraka": "بنك البركة مصر",
+  "eg-bank": "البنك المصري الخليجي",
+  "bank-abc": "بنك ABC مصر",
+  "arab-bank": "البنك العربي مصر",
+  attijariwafa: "بنك التجاري وفا مصر",
+  onebank: "ون بنك",
+  nib: "البنك الوطني للاستثمار",
+  nasser: "بنك ناصر الاجتماعي",
+  barclays: "باركليز مصر",
+  "nova-scotia": "بنك نوفا سكوشيا مصر",
+  "bnp-paribas": "بي إن بي باريبا مصر",
+  piraeus: "بنك بيريوس مصر",
+  "bank-audi": "بنك عودة مصر",
+  blom: "بنك لبنان والمهجر مصر",
+  nbg: "البنك الوطني اليوناني مصر",
+  nbo: "بنك عمان الوطني مصر",
+};
+
+export function bankDisplayName(bank: { id: string; name: string }, locale: string) {
+  return locale === "ar" ? (arabicBankNames[bank.id] ?? bank.name) : bank.name;
+}
+
+export function bankSearchText(bank: { id: string; name: string; shortName: string; previousName?: string | null }) {
+  return [bank.name, bank.shortName, bank.previousName ?? "", arabicBankNames[bank.id] ?? ""].join(" ").toLowerCase();
+}

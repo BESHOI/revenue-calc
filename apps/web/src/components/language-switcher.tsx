@@ -1,9 +1,11 @@
-import { Button } from "@revenue-calc/ui/components/button";
+import { Tabs, TabsList, TabsTrigger } from "@revenue-calc/ui/components/tabs";
+import { AlignLeftIcon, AlignRightIcon } from "lucide-react";
 
 import { m } from "@/paraglide/messages";
 import { getLocale, locales, setLocale } from "@/paraglide/runtime";
 
 const localeLabel = { ar: () => m.language_arabic(), en: () => m.language_english() } as const;
+const localeIcon = { ar: AlignRightIcon, en: AlignLeftIcon } as const;
 
 export default function LanguageSwitcher() {
   // No reactive state needed: `setLocale()` performs a full document
@@ -11,19 +13,19 @@ export default function LanguageSwitcher() {
   const current = getLocale();
 
   return (
-    <div className="flex items-center gap-1" role="group" aria-label={m.language_label()}>
-      {locales.map((locale) => (
-        <Button
-          key={locale}
-          type="button"
-          size="sm"
-          variant={locale === current ? "default" : "outline"}
-          onClick={() => setLocale(locale)}
-          aria-pressed={locale === current}
-        >
-          {localeLabel[locale]()}
-        </Button>
-      ))}
-    </div>
+    <Tabs value={current} onValueChange={(value) => setLocale(value as (typeof locales)[number])}>
+      <TabsList aria-label={m.language_label()}>
+        {locales.map((locale) => {
+          const Icon = localeIcon[locale];
+
+          return (
+            <TabsTrigger key={locale} value={locale}>
+              <Icon />
+              {localeLabel[locale]()}
+            </TabsTrigger>
+          );
+        })}
+      </TabsList>
+    </Tabs>
   );
 }
