@@ -1,5 +1,5 @@
 {
-  "count": 86,
+  "count": 87,
   "researched": "2026-09-30",
   "rows": [
     {
@@ -1608,6 +1608,24 @@
       "sourceUrl": "https://www.banquemisr.com/en/ABOUT-US/News/El-Tholatheya-CD-new-interest-rates",
       "spreadBps": null,
       "termMonths": 36,
+      "to": null
+    },
+    {
+      "bank": "nbe",
+      "baseRate": null,
+      "currency": "EGP",
+      "floorBps": null,
+      "from": "2023-01-04",
+      "payout": "monthly",
+      "product": "Platinum 1y 22%",
+      "rateBps": 2200,
+      "rateType": "fixed",
+      "rateY1Bps": null,
+      "rateY2Bps": null,
+      "rateY3Bps": null,
+      "sourceUrl": null,
+      "spreadBps": null,
+      "termMonths": 12,
       "to": null
     }
   ]

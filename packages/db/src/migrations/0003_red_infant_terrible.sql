@@ -1,0 +1,1 @@
+ALTER TABLE "banks" ADD COLUMN "founded_year" integer;

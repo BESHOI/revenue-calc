@@ -8,3 +8,5 @@ export function createDb() {
 }
 
 export const db = createDb();
+
+export type DbExecutor = Pick<ReturnType<typeof createDb>, "insert" | "select" | "update" | "delete">;
