@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import * as z from "zod";
 
+import LanguageSwitcher from "@/components/language-switcher";
 import SignUpForm from "@/components/sign-up-form";
 import { authClient } from "@/lib/auth-client";
 import { m } from "@/paraglide/messages";
@@ -17,10 +18,17 @@ export const Route = createFileRoute("/login")({
 
 function RouteComponent() {
   const [showSignIn, setShowSignIn] = useState(true);
-  return showSignIn ? (
-    <MagicOrPasswordForm onSwitchToSignUp={() => setShowSignIn(false)} />
-  ) : (
-    <SignUpForm onSwitchToSignIn={() => setShowSignIn(true)} />
+  return (
+    <main className="w-full px-4 py-6 sm:px-6">
+      {showSignIn ? (
+        <MagicOrPasswordForm onSwitchToSignUp={() => setShowSignIn(false)} />
+      ) : (
+        <SignUpForm onSwitchToSignIn={() => setShowSignIn(true)} />
+      )}
+      <div className="mx-auto mt-6 flex w-full max-w-md justify-center">
+        <LanguageSwitcher />
+      </div>
+    </main>
   );
 }
 
@@ -69,7 +77,7 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
   });
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md p-6">
+    <div className="mx-auto mt-10 w-full max-w-md">
       <h1 className="mb-2 text-center text-3xl font-bold">{m.auth_welcome_back()}</h1>
       <p className="text-muted-foreground mb-6 text-center text-sm">
         {mode === "magic" ? m.auth_enter_magic() : m.auth_enter_password()}
@@ -91,6 +99,7 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
                   <FieldLabel htmlFor={field.name}>{m.common_email()}</FieldLabel>
                   <Input
                     id={field.name}
+                    name={field.name}
                     type="email"
                     value={field.state.value}
                     onBlur={field.handleBlur}
@@ -114,6 +123,7 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
                     <FieldLabel htmlFor={field.name}>{m.common_password()}</FieldLabel>
                     <Input
                       id={field.name}
+                      name={field.name}
                       type="password"
                       value={field.state.value}
                       onBlur={field.handleBlur}
@@ -129,7 +139,7 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
           )}
         </FieldGroup>
 
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 flex flex-col gap-2">
           <form.Subscribe selector={(s) => ({ canSubmit: s.canSubmit, isSubmitting: s.isSubmitting })}>
             {({ canSubmit, isSubmitting }) => (
               <Button type="submit" className="w-full" disabled={!canSubmit || isSubmitting}>

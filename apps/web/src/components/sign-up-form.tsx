@@ -67,7 +67,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
   if (isPending) return <Loader />;
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md p-6">
+    <div className="mx-auto mt-10 w-full max-w-md">
       <h1 className="mb-6 text-center text-3xl font-bold">{m.auth_create_account()}</h1>
 
       <form
@@ -86,11 +86,12 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   <FieldLabel htmlFor={field.name}>{m.common_name()}</FieldLabel>
                   <Input
                     id={field.name}
+                    name={field.name}
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(e) => field.handleChange(e.target.value)}
                     aria-invalid={isInvalid}
-                    placeholder="John Doe"
+                    placeholder={m.auth_name_placeholder()}
                     autoComplete="name"
                   />
                   {isInvalid && <FieldError errors={field.state.meta.errors} />}
@@ -106,6 +107,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   <FieldLabel htmlFor={field.name}>{m.common_email()}</FieldLabel>
                   <Input
                     id={field.name}
+                    name={field.name}
                     type="email"
                     value={field.state.value}
                     onBlur={field.handleBlur}
@@ -129,6 +131,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                     <FieldLabel htmlFor={field.name}>{m.common_password()}</FieldLabel>
                     <Input
                       id={field.name}
+                      name={field.name}
                       type="password"
                       value={field.state.value}
                       onBlur={field.handleBlur}
@@ -144,7 +147,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           )}
         </FieldGroup>
 
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 flex flex-col gap-2">
           <form.Subscribe selector={(s) => ({ canSubmit: s.canSubmit, isSubmitting: s.isSubmitting })}>
             {({ canSubmit, isSubmitting }) => (
               <Button type="submit" className="w-full" disabled={!canSubmit || isSubmitting}>
