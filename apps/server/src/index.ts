@@ -21,6 +21,14 @@ import { rateLimitMiddleware } from "./middleware/rate-limit";
 import { m } from "./paraglide/messages.js";
 import health from "./routes/health";
 
+function logRpcError(error: unknown) {
+  if (error instanceof Error) {
+    console.error(error.name, error.message);
+    return;
+  }
+  console.error(error);
+}
+
 export const apiHandler = new OpenAPIHandler(appRouter, {
   plugins: [
     new OpenAPIReferencePlugin({
@@ -36,10 +44,10 @@ export const apiHandler = new OpenAPIHandler(appRouter, {
       },
     }),
   ],
-  interceptors: [onError((error) => console.error(error))],
+  interceptors: [onError(logRpcError)],
 });
 export const rpcHandler = new RPCHandler(appRouter, {
-  interceptors: [onError((error) => console.error(error))],
+  interceptors: [onError(logRpcError)],
 });
 
 export const app = factory
@@ -78,7 +86,7 @@ export const app = factory
 export type AppType = typeof app;
 
 app.onError((err, c) => {
-  console.error(err);
+  console.error(err instanceof Error ? err.stack : err);
   return c.json({ error: { code: "INTERNAL_ERROR", message: m.server_internal_error() } }, 500);
 });
 
