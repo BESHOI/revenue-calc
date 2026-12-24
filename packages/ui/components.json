@@ -3,6 +3,7 @@
   "style": "base-lyra",
   "rsc": false,
   "tsx": true,
+  "rtl": true,
   "tailwind": {
     "config": "",
     "css": "src/styles/globals.css",
