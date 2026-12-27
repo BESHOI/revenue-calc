@@ -1,0 +1,2 @@
+CREATE TYPE "public"."payout_date_rule" AS ENUM('calendar_day', 'next_business_day');--> statement-breakpoint
+ALTER TABLE "banks" ADD COLUMN "payout_date_rule" "payout_date_rule" DEFAULT 'calendar_day' NOT NULL;

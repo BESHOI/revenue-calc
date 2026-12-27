@@ -1,6 +1,7 @@
 import type { CertSelect } from "@revenue-calc/db/schema/certs";
 
 const DAYS_PER_YEAR = 365;
+const EGYPT_WEEKEND_DAYS = new Set([5, 6]);
 
 const PAYOUT_MONTHS = {
   monthly: 1,
@@ -22,6 +23,14 @@ function addMonthsClamped(date: Date, months: number) {
   const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
   result.setDate(Math.min(date.getDate(), lastDay));
   return result;
+}
+
+// shortcut: only the Egyptian Fri/Sat weekend is handled; add a holiday calendar for bank holidays.
+function effectivePayoutDate(date: Date, rule?: string | null) {
+  const paymentDate = startOfDay(date);
+  if (rule !== "next_business_day") return paymentDate;
+  while (EGYPT_WEEKEND_DAYS.has(paymentDate.getDay())) paymentDate.setDate(paymentDate.getDate() + 1);
+  return paymentDate;
 }
 
 function expectedRevenue(cert: CertSelect) {
@@ -48,16 +57,23 @@ export type PayoutReportRow = {
   cert: CertSelect;
 };
 
-export function buildPayoutReportRows(certs: CertSelect[], from: Date, toInclusive: Date): PayoutReportRow[] {
+export function buildPayoutReportRows(
+  certs: CertSelect[],
+  from: Date,
+  toInclusive: Date,
+  payoutDateRules?: Map<string, string | null>,
+): PayoutReportRow[] {
   const toExclusive = addDays(toInclusive, 1);
   const rows: PayoutReportRow[] = [];
 
   for (const cert of certs) {
     const payout = cert.payout ?? "monthly";
+    const payoutDateRule = cert.bankId ? payoutDateRules?.get(cert.bankId) : null;
 
     if (payout === "at_maturity") {
-      if (within(cert.matureAt, from, toExclusive)) {
-        rows.push({ date: startOfDay(cert.matureAt), kind: "maturity", amount: expectedRevenue(cert), cert });
+      const maturityDate = effectivePayoutDate(cert.matureAt, payoutDateRule);
+      if (within(maturityDate, from, toExclusive)) {
+        rows.push({ date: maturityDate, kind: "maturity", amount: expectedRevenue(cert), cert });
       }
       continue;
     }
@@ -79,12 +95,13 @@ export function buildPayoutReportRows(certs: CertSelect[], from: Date, toInclusi
     const maturityTime = startOfDay(cert.matureAt).getTime();
 
     for (let count = months; ; count += months) {
-      const paymentDate = addMonthsClamped(cert.startedAt, count);
-      if (paymentDate.getTime() > maturityTime) break;
+      const scheduledDate = addMonthsClamped(cert.startedAt, count);
+      if (scheduledDate.getTime() > maturityTime) break;
+      const paymentDate = effectivePayoutDate(scheduledDate, payoutDateRule);
       if (within(paymentDate, from, toExclusive)) {
         rows.push({ date: paymentDate, kind: "interest", amount: periodicInterest(cert, payout), cert });
       }
-      if (paymentDate.getTime() === maturityTime) break;
+      if (scheduledDate.getTime() === maturityTime) break;
     }
   }
 

@@ -162,7 +162,7 @@ export function buildPayoutReport({
   to: Date;
   format: ReportFormat;
 }): ReportFile {
-  const rows = buildPayoutReportRows(certs, from, to);
+  const rows = buildPayoutReportRows(certs, from, to, new Map(banks.map((bank) => [bank.id, bank.payoutDateRule])));
   const bankNames = new Map(banks.map((bank) => [bank.id, bank.name]));
   const summary = summaryByCurrency(rows);
   const values = toRowValues(rows, bankNames);

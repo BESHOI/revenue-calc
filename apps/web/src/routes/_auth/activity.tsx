@@ -63,7 +63,12 @@ function RouteComponent() {
     orpc.activity.list.queryOptions({ input: { page: changesPage, pageSize: changesPageSize } }),
   );
   const certsQuery = useQuery(orpc.certs.list.queryOptions());
-  const certs = certsQuery.data ?? [];
+  const banksQuery = useQuery(orpc.banks.list.queryOptions());
+  const bankById = new Map((banksQuery.data ?? []).map((bank) => [bank.id, bank]));
+  const certs = (certsQuery.data ?? []).map((cert) => ({
+    ...cert,
+    payoutDateRule: cert.bankId ? (bankById.get(cert.bankId)?.payoutDateRule ?? null) : null,
+  }));
   const from = new Date(now.getFullYear(), now.getMonth() - 6, 1);
   const to = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const payouts = upcomingPayouts(certs, from, to).reverse();
@@ -102,10 +107,16 @@ function RouteComponent() {
               <CardDescription>{m.activity_payouts_desc()}</CardDescription>
             </CardHeader>
             <CardContent>
-              {certsQuery.isPending ? (
+              {certsQuery.isPending || banksQuery.isPending ? (
                 <ActivityRowsSkeleton />
-              ) : certsQuery.isError ? (
-                <ActivityError onRetry={() => certsQuery.refetch()} pending={certsQuery.isFetching} />
+              ) : certsQuery.isError || banksQuery.isError ? (
+                <ActivityError
+                  onRetry={() => {
+                    void certsQuery.refetch();
+                    void banksQuery.refetch();
+                  }}
+                  pending={certsQuery.isFetching || banksQuery.isFetching}
+                />
               ) : payouts.length > 0 ? (
                 <>
                   <ul className="divide-y">

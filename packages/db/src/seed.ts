@@ -21,6 +21,7 @@ type BankRow = {
   foundedYear?: number | null;
   active: boolean;
   importStartDateRule?: "purchase_date" | "next_business_day";
+  payoutDateRule?: "calendar_day" | "next_business_day";
 };
 
 type OfferRow = {
@@ -135,6 +136,7 @@ const bankRows = bankFile.banks.map((bank) => ({
   type: governmentBanks.has(bank.id) ? ("government" as const) : ("private" as const),
   active: bank.active,
   importStartDateRule: bank.importStartDateRule ?? ("purchase_date" as const),
+  payoutDateRule: bank.payoutDateRule ?? ("calendar_day" as const),
 }));
 
 await db
@@ -149,6 +151,7 @@ await db
       type: sql`excluded."bankType"`,
       active: sql`excluded.active`,
       importStartDateRule: sql`excluded.import_start_date_rule`,
+      payoutDateRule: sql`excluded.payout_date_rule`,
     },
   });
 

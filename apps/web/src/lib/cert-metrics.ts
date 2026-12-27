@@ -10,10 +10,12 @@ export type CertMetricsInput = {
   matureAt: Date;
   termMonths: number;
   payout?: CertPayout | null;
+  payoutDateRule?: "calendar_day" | "next_business_day" | null;
 };
 
 const DAYS_PER_YEAR = 365;
 const DAY_MS = 86_400_000;
+const EGYPT_WEEKEND_DAYS = new Set([5, 6]);
 
 export function dailyEarnings(cert: CertMetricsInput) {
   return (cert.amount * cert.rateBps) / 10_000 / DAYS_PER_YEAR;
@@ -127,6 +129,14 @@ function addMonthsClamped(date: Date, months: number) {
   return result;
 }
 
+// shortcut: only the Egyptian Fri/Sat weekend is handled; add a holiday calendar for bank holidays.
+function effectivePayoutDate(date: Date, rule?: CertMetricsInput["payoutDateRule"]) {
+  const paymentDate = startOfDay(date);
+  if (rule !== "next_business_day") return paymentDate;
+  while (EGYPT_WEEKEND_DAYS.has(paymentDate.getDay())) paymentDate.setDate(paymentDate.getDate() + 1);
+  return paymentDate;
+}
+
 function periodicInterest(cert: CertMetricsInput, payout: keyof typeof PAYOUT_MONTHS) {
   return (cert.amount * cert.rateBps) / 10_000 / (12 / PAYOUT_MONTHS[payout]);
 }
@@ -142,7 +152,7 @@ function forEachPayout(
   const toTime = startOfDay(toExclusive).getTime();
 
   if (payout === "at_maturity") {
-    const maturityDate = startOfDay(cert.matureAt);
+    const maturityDate = effectivePayoutDate(cert.matureAt, cert.payoutDateRule);
     const maturityTime = maturityDate.getTime();
     if (maturityTime >= fromTime && maturityTime < toTime) add(maturityDate, expectedRevenue(cert), "maturity");
     return;
@@ -159,11 +169,13 @@ function forEachPayout(
   const maturityTime = startOfDay(cert.matureAt).getTime();
 
   for (let count = months; ; count += months) {
-    const paymentDate = addMonthsClamped(cert.startedAt, count);
+    const scheduledDate = addMonthsClamped(cert.startedAt, count);
+    const scheduledTime = scheduledDate.getTime();
+    if (scheduledTime > maturityTime) break;
+    const paymentDate = effectivePayoutDate(scheduledDate, cert.payoutDateRule);
     const paymentTime = paymentDate.getTime();
-    if (paymentTime > maturityTime) break;
     if (paymentTime >= fromTime && paymentTime < toTime) add(paymentDate, periodicInterest(cert, payout), "interest");
-    if (paymentTime === maturityTime) break;
+    if (scheduledTime === maturityTime) break;
   }
 }
 

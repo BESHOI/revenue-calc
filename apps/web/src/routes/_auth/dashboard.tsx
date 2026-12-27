@@ -164,8 +164,12 @@ function RouteComponent() {
   const policiesQuery = useQuery(orpc.redemptionPolicies.list.queryOptions());
   const marketQuery = useMarketOverview();
 
-  const certs = certsQuery.data ?? [];
   const banks = banksQuery.data ?? [];
+  const bankById = new Map((allBanksQuery.data ?? []).map((bank) => [bank.id, bank]));
+  const certs = (certsQuery.data ?? []).map((cert) => ({
+    ...cert,
+    payoutDateRule: cert.bankId ? (bankById.get(cert.bankId)?.payoutDateRule ?? null) : null,
+  }));
   const bankNames = new Map((allBanksQuery.data ?? []).map((bank) => [bank.id, bankDisplayName(bank, locale)]));
   const savedBankIds = new Set(banks.map((bank) => bank.id));
   const bankLabel = (bankId: string) => bankNames.get(bankId) ?? bankId;
