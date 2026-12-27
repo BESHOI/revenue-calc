@@ -573,3 +573,25 @@ export function parseStatement(text: string): ParsedStatement {
     certificates: toCertificates(rows, currency),
   };
 }
+
+export type ParsedPayoutCandidate = {
+  row: ParsedStatementRow;
+  kind: "interest" | "maturity";
+  amount: number;
+  date: string;
+  description: string;
+};
+
+export function parsePayoutCandidates(rows: ParsedStatementRow[]): ParsedPayoutCandidate[] {
+  const candidates: ParsedPayoutCandidate[] = [];
+  for (const row of rows) {
+    if (row.credit == null || row.credit <= 0) continue;
+    if (ROLLOVER_RE.test(row.description)) continue;
+    if (INTEREST_RE.test(row.description)) {
+      candidates.push({ row, kind: "interest", amount: row.credit, date: row.date, description: row.description });
+    } else if (MATURITY_RE.test(row.description)) {
+      candidates.push({ row, kind: "maturity", amount: row.credit, date: row.date, description: row.description });
+    }
+  }
+  return candidates;
+}

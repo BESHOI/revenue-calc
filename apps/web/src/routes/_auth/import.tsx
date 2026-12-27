@@ -62,14 +62,16 @@ import { parseStatementFile } from "@/functions/parse-statement";
 import { bankDisplayName } from "@/lib/bank-names";
 import type { ImportStartDateRule } from "@/lib/break-switch";
 import { effectiveImportStartDate } from "@/lib/break-switch";
-import type { CertPayout } from "@/lib/cert-metrics";
+import type { CertPayout, UpcomingPayout } from "@/lib/cert-metrics";
+import { addDays, egpToPiastres, formatPiastres, localDateKey, upcomingPayouts } from "@/lib/cert-metrics";
 import { formatIsoDate } from "@/lib/date";
+import { shortCertificateName } from "@/lib/format";
 import { historicalOffers } from "@/lib/historical-offers";
 import { findHistoricalTerm } from "@/lib/historical-term";
 import { duplicateKind } from "@/lib/import-duplicates";
 import { MAX_PDF_BYTES, MAX_PDF_MB } from "@/lib/import-limits";
 import type { ParsedStatement, StatementCurrency } from "@/lib/statement-parser";
-import { statementCurrencies } from "@/lib/statement-parser";
+import { parsePayoutCandidates, statementCurrencies } from "@/lib/statement-parser";
 import { m } from "@/paraglide/messages";
 import { getLocale, getTextDirection } from "@/paraglide/runtime";
 import { client, orpc } from "@/utils/orpc";
@@ -238,9 +240,11 @@ function fillTerms(certs: PreviewCert[], bankId: string, offers: TermOffer[], re
   });
 }
 
-function applyBankStartDates(certs: PreviewCert[], rule?: ImportStartDateRule | null) {
+function applyBankStartDates(certs: PreviewCert[], rule?: ImportStartDateRule | null, holidays?: ReadonlySet<string>) {
   return certs.map((cert) =>
-    cert.startDateEdited ? cert : { ...cert, startedAt: effectiveImportStartDate(cert.statementStartedAt, rule) },
+    cert.startDateEdited
+      ? cert
+      : { ...cert, startedAt: effectiveImportStartDate(cert.statementStartedAt, rule, holidays) },
   );
 }
 
@@ -270,6 +274,7 @@ function RouteComponent() {
   const banksQuery = useQuery(orpc.userBanks.list.queryOptions());
   const certsQuery = useQuery(orpc.certs.list.queryOptions());
   const ratesQuery = useQuery(orpc.certRates.list.queryOptions({ input: { includeHistorical: true } }));
+  const holidaysQuery = useQuery(orpc.bankHolidays.list.queryOptions());
   const [file, setFile] = useState<File | null>(null);
   const [parsed, setParsed] = useState<ParsedStatement | null>(null);
   const [preview, setPreview] = useState<PreviewCert[]>([]);
@@ -278,8 +283,10 @@ function RouteComponent() {
   const [isParsing, setIsParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [excludedCandidates, setExcludedCandidates] = useState<Set<number>>(new Set());
 
   const banks = banksQuery.data ?? [];
+  const holidays = new Set((holidaysQuery.data ?? []).map((holiday) => holiday.date));
   const selectedBank = banks.find((bank) => bank.id === bankId) ?? null;
   const existingCerts = certsQuery.data ?? [];
   const duplicateFor = (cert: { name: string; amount: number; currency: string; startedAt: string }) =>
@@ -302,6 +309,71 @@ function RouteComponent() {
     },
     onError: (mutationError) => toast.error(mutationError instanceof Error ? mutationError.message : m.import_failed()),
   });
+
+  const recordPayouts = useMutation({
+    mutationFn: (inputs: Parameters<typeof client.payouts.markMany>[0]) => client.payouts.markMany(inputs),
+    onSuccess: async (result) => {
+      toast.success(m.import_payouts_success({ count: result.created.length }));
+      setExcludedCandidates(new Set(payoutCandidates.map((_, index) => index)));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: orpc.payouts.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.activity.key() }),
+      ]);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : m.import_payouts_failed()),
+  });
+
+  const payoutCandidates = parsed ? parsePayoutCandidates(parsed.rows) : [];
+  const bankById = new Map(banks.map((bank) => [bank.id, bank]));
+  const payoutCerts = existingCerts.map((cert) => ({
+    ...cert,
+    payoutDateRule: cert.bankId ? (bankById.get(cert.bankId)?.payoutDateRule ?? null) : null,
+  }));
+  const scheduledForMatch: UpcomingPayout[] = (() => {
+    if (!parsed || payoutCandidates.length === 0 || payoutCerts.length === 0) return [];
+    const keys = payoutCandidates.map((candidate) => candidate.date).sort();
+    const from = addDays(new Date(`${keys[0]}T00:00:00`), -30);
+    const to = addDays(new Date(`${keys.at(-1)}T00:00:00`), 31);
+    const matchedCerts = bankId ? payoutCerts.filter((cert) => cert.bankId === bankId) : payoutCerts;
+    return upcomingPayouts(matchedCerts, from, to, holidays);
+  })();
+  const candidateRows = payoutCandidates.map((candidate, index) => {
+    const candidateDate = new Date(`${candidate.date}T00:00:00`);
+    const creditPiastres = egpToPiastres(candidate.amount);
+    const matches = scheduledForMatch
+      .filter((payout) => payout.id && payout.kind === candidate.kind && payout.currency === currency)
+      .map((payout) => {
+        const dateDiff = Math.abs(payout.date.getTime() - candidateDate.getTime()) / 86_400_000;
+        const amountDiff = Math.abs(payout.amountPiastres - creditPiastres);
+        return { payout, dateDiff, amountDiff, score: dateDiff * 1_000_000 + amountDiff };
+      })
+      .filter(
+        (match) =>
+          match.dateDiff <= 15 &&
+          (candidate.kind === "maturity" || match.amountDiff <= Math.max(50_000, creditPiastres * 0.05)),
+      )
+      .sort((left, right) => left.score - right.score)[0];
+    const matchedCert = matches?.payout.id ? existingCerts.find((cert) => cert.id === matches.payout.id) : null;
+    const actualPiastres =
+      candidate.kind === "maturity" && matchedCert && creditPiastres > matchedCert.amount * 100
+        ? creditPiastres - matchedCert.amount * 100
+        : creditPiastres;
+    const selected = Boolean(matches?.payout.id) && !excludedCandidates.has(index);
+    return { candidate, index, match: matches, actualPiastres, selected };
+  });
+  const selectedCandidates = candidateRows.filter((row) => row.selected && row.match?.payout.id);
+
+  const recordSelectedPayouts = () => {
+    recordPayouts.mutate(
+      selectedCandidates.map((row) => ({
+        certId: row.match!.payout.id!,
+        dueOn: localDateKey(row.match!.payout.date),
+        kind: row.candidate.kind,
+        amountPiastres: row.actualPiastres,
+        receivedOn: row.candidate.date,
+      })),
+    );
+  };
 
   const updatePreview = (index: number, patch: Partial<PreviewCert>) => {
     setPreview((current) =>
@@ -356,6 +428,7 @@ function RouteComponent() {
     setParsed(null);
     setPreview([]);
     setError(null);
+    setExcludedCandidates(new Set());
     setIsParsing(true);
 
     try {
@@ -371,6 +444,7 @@ function RouteComponent() {
       );
 
       setParsed(result);
+      setExcludedCandidates(new Set());
       setCurrency(result.currency);
       const offers = ratesQuery.data ?? [];
       const nextBank =
@@ -378,7 +452,7 @@ function RouteComponent() {
       const nextBankId = nextBank?.id ?? "";
       setBankId(nextBankId);
       const mapped = result.certificates.map((cert) => {
-        const startedAt = effectiveImportStartDate(cert.startedAt, nextBank?.importStartDateRule);
+        const startedAt = effectiveImportStartDate(cert.startedAt, nextBank?.importStartDateRule, holidays);
         return {
           include: duplicateFor({ ...cert, startedAt }) === null,
           name: cert.name,
@@ -421,6 +495,7 @@ function RouteComponent() {
     setParsed(null);
     setPreview([]);
     setError(null);
+    setExcludedCandidates(new Set());
   };
 
   const selected = preview.filter((cert) => cert.include);
@@ -539,7 +614,7 @@ function RouteComponent() {
                     setBankId(nextBankId);
                     setPreview((current) =>
                       fillTerms(
-                        applyBankStartDates(current, bank?.importStartDateRule),
+                        applyBankStartDates(current, bank?.importStartDateRule, holidays),
                         nextBankId,
                         ratesQuery.data ?? [],
                         true,
@@ -784,6 +859,87 @@ function RouteComponent() {
           </CardContent>
         </Card>
       ) : null}
+
+      {parsed && payoutCandidates.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{m.import_payouts_title()}</CardTitle>
+            <CardDescription>{m.import_payouts_desc()}</CardDescription>
+          </CardHeader>
+          <CardContent className="px-0">
+            <Table className="min-w-[840px]">
+              <TableCaption className="sr-only">{m.import_payouts_title()}</TableCaption>
+              <TableHeader className="bg-muted/40 [&_th]:text-muted-foreground">
+                <TableRow>
+                  <TableHead scope="col" className="w-10">
+                    {m.import_include()}
+                  </TableHead>
+                  <TableHead scope="col">{m.import_date()}</TableHead>
+                  <TableHead scope="col">{m.import_payouts_description()}</TableHead>
+                  <TableHead scope="col">{m.import_certificate()}</TableHead>
+                  <TableHead scope="col" className="text-right">
+                    {m.import_amount()}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {candidateRows.map(({ candidate, index, match, actualPiastres, selected }) => (
+                  <TableRow key={`${candidate.date}-${index}`}>
+                    <TableCell>
+                      <Checkbox
+                        checked={selected}
+                        disabled={!match?.payout.id}
+                        onCheckedChange={(checked) =>
+                          setExcludedCandidates((current) => {
+                            const next = new Set(current);
+                            if (checked === true) next.delete(index);
+                            else next.add(index);
+                            return next;
+                          })
+                        }
+                        aria-label={m.import_include()}
+                      />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{formatIsoDate(candidate.date)}</TableCell>
+                    <TableCell className="max-w-64 truncate" title={candidate.description}>
+                      {candidate.description}
+                    </TableCell>
+                    <TableCell>
+                      {match?.payout.id ? (
+                        <div>
+                          <div className="font-medium">{shortCertificateName(match.payout.name)}</div>
+                          <div className="text-muted-foreground text-xs">
+                            {localDateKey(match.payout.date)} ·{" "}
+                            {candidate.kind === "maturity" ? m.activity_maturity() : m.activity_interest()}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">{m.import_payouts_no_match()}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatPiastres(actualPiastres, currency, locale)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+          <CardFooter className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-muted-foreground text-sm">
+              {m.import_payouts_selected({ count: selectedCandidates.length })}
+            </p>
+            <Button
+              type="button"
+              disabled={selectedCandidates.length === 0 || recordPayouts.isPending}
+              onClick={recordSelectedPayouts}
+            >
+              {recordPayouts.isPending && <Spinner data-icon="inline-start" />}
+              {m.import_payouts_submit({ count: selectedCandidates.length })}
+            </Button>
+          </CardFooter>
+        </Card>
+      )}
 
       <AlertDialog
         open={confirmOpen}
