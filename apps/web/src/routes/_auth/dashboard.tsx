@@ -27,8 +27,10 @@ import {
 import type { ReactNode } from "react";
 
 import { BankLogo } from "@/components/bank-logo";
+import { SwitchOpportunitiesCard } from "@/components/break-switch-card";
 import { useMarketOverview } from "@/hooks/use-market-overview";
 import { bankDisplayName } from "@/lib/bank-names";
+import { HISTORICAL_RATE_SOURCE } from "@/lib/break-switch";
 import {
   accrualSummary,
   addDays,
@@ -150,11 +152,17 @@ function RouteComponent() {
   const queryClient = useQueryClient();
   const certsQuery = useQuery(orpc.certs.list.queryOptions());
   const banksQuery = useQuery(orpc.userBanks.list.queryOptions());
-  const ratesQuery = useQuery(orpc.certRates.list.queryOptions());
+  const allBanksQuery = useQuery(orpc.banks.list.queryOptions());
+  const allRatesQuery = useQuery(orpc.certRates.list.queryOptions({ input: { includeHistorical: true } }));
+  const policiesQuery = useQuery(orpc.redemptionPolicies.list.queryOptions());
   const marketQuery = useMarketOverview();
 
   const certs = certsQuery.data ?? [];
   const banks = banksQuery.data ?? [];
+  const bankNames = new Map((allBanksQuery.data ?? []).map((bank) => [bank.id, bankDisplayName(bank, locale)]));
+  const savedBankIds = new Set(banks.map((bank) => bank.id));
+  const bankLabel = (bankId: string) => bankNames.get(bankId) ?? bankId;
+  const currentOffers = (allRatesQuery.data ?? []).filter((rate) => rate.source !== HISTORICAL_RATE_SOURCE);
   const market = marketQuery.data;
   const now = useMidnight();
   const inflationBps = inflationBpsFromText(market?.stats.headlineInflation);
@@ -167,15 +175,15 @@ function RouteComponent() {
   const zero = formatMoney(0, certs[0]?.currency ?? "EGP", 2, locale);
   const upcoming = upcomingPayouts(certs, now, addDays(now, 7)).slice(0, 5);
 
-  const offersByBank = new Map<string, NonNullable<typeof ratesQuery.data>>();
-  for (const rate of ratesQuery.data ?? []) {
+  const offersByBank = new Map<string, typeof currentOffers>();
+  for (const rate of currentOffers) {
     const offers = offersByBank.get(rate.bankId) ?? [];
     offers.push(rate);
     offersByBank.set(rate.bankId, offers);
   }
 
-  const bestFixedByBank = new Map<string, NonNullable<typeof ratesQuery.data>[number]>();
-  const bestVariableByBank = new Map<string, NonNullable<typeof ratesQuery.data>[number]>();
+  const bestFixedByBank = new Map<string, (typeof currentOffers)[number]>();
+  const bestVariableByBank = new Map<string, (typeof currentOffers)[number]>();
   for (const [bankId, offers] of offersByBank) {
     const fixed = bestFixedOffer(offers, inflationBps);
     const variable = bestVariableOffer(offers, inflationBps);
@@ -260,6 +268,23 @@ function RouteComponent() {
           empty={<div className="text-2xl font-semibold tabular-nums">{zero}</div>}
         />
       </div>
+
+      <SwitchOpportunitiesCard
+        certs={certs}
+        allRates={allRatesQuery.data ?? []}
+        currentOffers={currentOffers}
+        policies={policiesQuery.data ?? []}
+        savedBankIds={savedBankIds}
+        bankLabel={bankLabel}
+        pending={
+          certsQuery.isPending ||
+          banksQuery.isPending ||
+          allBanksQuery.isPending ||
+          allRatesQuery.isPending ||
+          policiesQuery.isPending
+        }
+        now={now}
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className={cardGradients.banks}>

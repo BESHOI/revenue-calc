@@ -76,10 +76,13 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import * as z from "zod";
 
+import { SwitchTagBadge } from "@/components/break-switch-card";
 import { CertForm } from "@/components/cert-form";
 import { DataPagination } from "@/components/data-pagination";
+import { RedemptionDialog } from "@/components/redemption-dialog";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { bankDisplayName } from "@/lib/bank-names";
+import { HISTORICAL_RATE_SOURCE, evaluateCertSwitch, getSwitchTag } from "@/lib/break-switch";
 import { downloadBase64, downloadFile } from "@/lib/cert-export";
 import { localDateKey, startOfMonth } from "@/lib/cert-metrics";
 import { formatDate, formatIsoDate } from "@/lib/date";
@@ -91,8 +94,17 @@ import { m } from "@/paraglide/messages";
 import { getLocale, getTextDirection } from "@/paraglide/runtime";
 import { client, orpc } from "@/utils/orpc";
 
+const switchFilterValues = ["all", "switchable", "switch", "estimate", "locked", "quote_needed"] as const;
+type SwitchFilter = (typeof switchFilterValues)[number];
+
 export const Route = createFileRoute("/_auth/certificates")({
   component: RouteComponent,
+  validateSearch: (search: Record<string, unknown>): { switch?: SwitchFilter } => {
+    const value = search.switch;
+    return typeof value === "string" && (switchFilterValues as readonly string[]).includes(value)
+      ? { switch: value as SwitchFilter }
+      : {};
+  },
 });
 
 type Cert = NonNullable<Awaited<ReturnType<typeof client.certs.list>>>[number];
@@ -211,6 +223,7 @@ function CertTableSkeleton() {
 }
 
 function RouteComponent() {
+  const { switch: initialSwitchFilter } = Route.useSearch();
   const locale = getLocale();
   const now = useMidnight();
   const queryClient = useQueryClient();
@@ -225,6 +238,7 @@ function RouteComponent() {
   const [maturity, setMaturity] = useState<MaturityFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("active");
   const [renewable, setRenewable] = useState<RenewableFilter>("all");
+  const [switchFilter, setSwitchFilter] = useState<SwitchFilter>(initialSwitchFilter ?? "all");
   const [amountMin, setAmountMin] = useState("");
   const [amountMax, setAmountMax] = useState("");
   const [rateMin, setRateMin] = useState("");
@@ -238,6 +252,7 @@ function RouteComponent() {
     maturity !== "all",
     status !== "active",
     renewable !== "all",
+    switchFilter !== "all",
     Boolean(amountMin.trim() || amountMax.trim()),
     Boolean(rateMin.trim() || rateMax.trim()),
     Boolean(termMin.trim() || termMax.trim()),
@@ -267,8 +282,12 @@ function RouteComponent() {
     }),
   );
   const banksQuery = useQuery(orpc.banks.list.queryOptions());
+  const myBanksQuery = useQuery(orpc.userBanks.list.queryOptions());
+  const ratesQuery = useQuery(orpc.certRates.list.queryOptions({ input: { includeHistorical: true } }));
+  const policiesQuery = useQuery(orpc.redemptionPolicies.list.queryOptions());
 
   const [formOpen, setFormOpen] = useState(false);
+  const [switchTarget, setSwitchTarget] = useState<Cert | null>(null);
   const [formVersion, setFormVersion] = useState(0);
   const [editingCert, setEditingCert] = useState<Cert | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Cert | null>(null);
@@ -293,6 +312,7 @@ function RouteComponent() {
     setMaturity("all");
     setStatus("active");
     setRenewable("all");
+    setSwitchFilter("all");
     setAmountMin("");
     setAmountMax("");
     setRateMin("");
@@ -305,6 +325,13 @@ function RouteComponent() {
 
   const banks = banksQuery.data ?? [];
   const bankById = new Map(banks.map((bank) => [bank.id, bank]));
+  const savedBankIds = new Set((myBanksQuery.data ?? []).map((bank) => bank.id));
+  const allRates = ratesQuery.data ?? [];
+  const currentOffers = allRates.filter((rate) => rate.source !== HISTORICAL_RATE_SOURCE);
+  const bankLabel = (bankId: string) => {
+    const bank = bankById.get(bankId);
+    return bank ? bankDisplayName(bank, locale) : bankId;
+  };
   const maturityOptions = [
     { value: "all", label: m.certs_filter_maturity_all() },
     { value: "next30", label: m.certs_filter_next_30() },
@@ -321,8 +348,35 @@ function RouteComponent() {
     { value: "yes", label: m.common_yes() },
     { value: "no", label: m.common_no() },
   ] as const;
-  const loading = certsQuery.isPending || banksQuery.isPending;
-  const certs = [...(certsQuery.data ?? [])].sort((a, b) => a.matureAt.getTime() - b.matureAt.getTime());
+  const switchOptions = [
+    { value: "all", label: m.certs_filter_switch_all() },
+    { value: "switchable", label: m.certs_filter_switch_switchable() },
+    { value: "switch", label: m.switch_status_switch() },
+    { value: "estimate", label: m.switch_confidence_estimate() },
+    { value: "locked", label: m.switch_status_locked() },
+    { value: "quote_needed", label: m.switch_status_needs_quote() },
+  ] as const;
+  const policies = policiesQuery.data ?? [];
+  const offerPool =
+    savedBankIds.size > 0 ? currentOffers.filter((offer) => savedBankIds.has(offer.bankId)) : currentOffers;
+  const allCerts = certsQuery.data ?? [];
+  const evaluations = new Map(
+    allCerts.map((cert) => [cert.id, evaluateCertSwitch(cert, allRates, offerPool, policies, now)]),
+  );
+  const loading =
+    certsQuery.isPending ||
+    banksQuery.isPending ||
+    myBanksQuery.isPending ||
+    ratesQuery.isPending ||
+    policiesQuery.isPending;
+  const certs = [...allCerts]
+    .sort((a, b) => a.matureAt.getTime() - b.matureAt.getTime())
+    .filter((cert) => {
+      if (switchFilter === "all") return true;
+      const tag = getSwitchTag(evaluations.get(cert.id)!);
+      if (switchFilter === "switchable") return tag === "switch" || tag === "estimate";
+      return tag === switchFilter;
+    });
   const totalsByCurrency = new Map<string, number>();
   for (const cert of certs) {
     totalsByCurrency.set(cert.currency, (totalsByCurrency.get(cert.currency) ?? 0) + cert.amount);
@@ -789,6 +843,31 @@ function RouteComponent() {
                   </Select>
                 </Field>
                 <Field>
+                  <FieldLabel htmlFor="cert-filter-switch">{m.certs_filter_switch()}</FieldLabel>
+                  <Select
+                    items={switchOptions}
+                    value={switchFilter}
+                    onValueChange={(value) => {
+                      if (!value) return;
+                      setSwitchFilter(value);
+                      resetPage();
+                    }}
+                  >
+                    <SelectTrigger id="cert-filter-switch" size="sm" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {switchOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
                   <FieldLabel htmlFor="cert-filter-maturity">{m.certs_filter_maturity()}</FieldLabel>
                   <Select
                     items={maturityOptions}
@@ -952,7 +1031,7 @@ function RouteComponent() {
             <CertTableSkeleton />
           ) : certs.length > 0 ? (
             <>
-              <Table className="min-w-[1000px]">
+              <Table className="min-w-[1080px]">
                 <TableCaption className="sr-only">{m.certs_table_caption()}</TableCaption>
                 <TableHeader className="bg-muted/40 [&_th]:text-muted-foreground">
                   <TableRow>
@@ -973,6 +1052,7 @@ function RouteComponent() {
                     <TableHead scope="col">{m.certs_col_certificate()}</TableHead>
                     <TableHead scope="col">{m.certs_col_bank()}</TableHead>
                     <TableHead scope="col">{m.certs_col_status()}</TableHead>
+                    <TableHead scope="col">{m.certs_col_switch()}</TableHead>
                     <TableHead scope="col">{m.certs_col_amount()}</TableHead>
                     <TableHead scope="col" className="text-right">
                       {m.certs_col_rate()}
@@ -992,6 +1072,7 @@ function RouteComponent() {
                 <TableBody>
                   {pageCerts.map((cert) => {
                     const bank = cert.bankId ? bankById.get(cert.bankId) : null;
+                    const evaluation = evaluations.get(cert.id);
                     return (
                       <TableRow key={cert.id}>
                         <TableCell>
@@ -1008,7 +1089,13 @@ function RouteComponent() {
                           />
                         </TableCell>
                         <TableCell className="whitespace-normal">
-                          <div className="font-medium">{cert.name}</div>
+                          <Link
+                            to="/certificates/$certId"
+                            params={{ certId: cert.id }}
+                            className="font-medium hover:underline"
+                          >
+                            {cert.name}
+                          </Link>
                         </TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap">
                           {bank ? bankDisplayName(bank, locale) : m.common_no_bank()}
@@ -1023,6 +1110,7 @@ function RouteComponent() {
                               : m.certs_status_active()}
                           </Badge>
                         </TableCell>
+                        <TableCell>{evaluation && <SwitchTagBadge evaluation={evaluation} />}</TableCell>
                         <TableCell className="tabular-nums">
                           {cert.amount.toLocaleString()} {cert.currency}
                         </TableCell>
@@ -1036,6 +1124,9 @@ function RouteComponent() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
+                            <Button type="button" size="sm" variant="ghost" onClick={() => setSwitchTarget(cert)}>
+                              {m.certs_switch()}
+                            </Button>
                             <Button type="button" size="sm" variant="ghost" onClick={() => openForm(cert)}>
                               {m.common_edit()}
                             </Button>
@@ -1135,6 +1226,20 @@ function RouteComponent() {
           )}
         </CardContent>
       </Card>
+
+      {switchTarget && (
+        <RedemptionDialog
+          key={switchTarget.id}
+          cert={switchTarget}
+          onClose={() => setSwitchTarget(null)}
+          allRates={allRates}
+          currentOffers={currentOffers}
+          policies={policiesQuery.data ?? []}
+          savedBankIds={savedBankIds}
+          bankLabel={bankLabel}
+          now={now}
+        />
+      )}
 
       <AlertDialog
         open={deleteTarget != null}
