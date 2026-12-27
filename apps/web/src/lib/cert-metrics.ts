@@ -264,25 +264,21 @@ export function accrualSummary(certs: CertMetricsInput[], now = new Date()) {
   const dayAfterTomorrowStart = addDays(todayStart, 2);
   const weekStart = startOfWeek(now);
   const monthStart = startOfMonth(now);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const weekDays = localDayCount(weekStart, tomorrowStart);
-  const monthDays = localDayCount(monthStart, tomorrowStart);
   const lastWeekStart = addDays(weekStart, -7);
   const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastMonthEnd = new Date(Math.min(addDays(lastMonthStart, monthDays).getTime(), monthStart.getTime()));
   const monthBeforeLastStart = new Date(now.getFullYear(), now.getMonth() - 2, 1);
 
   return {
     today: accruedByCurrency(certs, todayStart, tomorrowStart),
     week: accruedByCurrency(certs, weekStart, tomorrowStart),
-    month: accruedByCurrency(certs, monthStart, tomorrowStart),
+    month: accruedByCurrency(certs, monthStart, monthEnd),
     tomorrow: accruedByCurrency(certs, tomorrowStart, dayAfterTomorrowStart),
     yesterday: accruedByCurrency(certs, addDays(todayStart, -1), todayStart),
     lastWeek: accruedByCurrency(certs, lastWeekStart, addDays(lastWeekStart, weekDays)),
-    lastMonth: accruedByCurrency(certs, lastMonthStart, lastMonthEnd),
     previousMonth: accruedByCurrency(certs, lastMonthStart, monthStart),
     monthBeforeLast: accruedByCurrency(certs, monthBeforeLastStart, lastMonthStart),
-    previousMonthDays: localDayCount(lastMonthStart, monthStart),
-    monthBeforeLastDays: localDayCount(monthBeforeLastStart, lastMonthStart),
   };
 }
 

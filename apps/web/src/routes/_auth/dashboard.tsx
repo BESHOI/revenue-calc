@@ -66,6 +66,13 @@ const cardGradients = {
 
 type CurrencyTotal = [string, number];
 
+function monthRangeLabel(date: Date, locale: string) {
+  const month = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", { month: "short" }).format(date);
+  const days = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format;
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  return `${month} ${days(1)}–${days(lastDay)}`;
+}
+
 function TrendLine({ change, label }: { change: number | null; label: string }) {
   if (change == null) {
     return (
@@ -172,6 +179,8 @@ function RouteComponent() {
   const monthEarnings = sortCurrencyTotals(accrual.month);
   const lastMonthEarnings = sortCurrencyTotals(accrual.previousMonth);
   const tomorrowEarnings = sortCurrencyTotals(payoutsSummary.tomorrow);
+  const currentMonthRange = monthRangeLabel(now, locale);
+  const lastMonthRange = monthRangeLabel(new Date(now.getFullYear(), now.getMonth() - 1, 1), locale);
   const zero = formatMoney(0, certs[0]?.currency ?? "EGP", 2, locale);
   const upcoming = upcomingPayouts(certs, now, addDays(now, 7)).slice(0, 5);
 
@@ -242,13 +251,13 @@ function RouteComponent() {
 
         <AccrualCard
           title={m.dash_month()}
-          description={m.dash_month_desc()}
+          description={m.dash_month_desc({ range: currentMonthRange })}
           icon={<CalendarRangeIcon className="text-muted-foreground" />}
           gradient={cardGradients.month}
           values={monthEarnings}
           pending={certsQuery.isPending}
           trend={{
-            change: trendFor(accrual.month, accrual.lastMonth),
+            change: trendFor(accrual.month, accrual.previousMonth),
             label: m.dash_vs_last_month(),
           }}
           empty={<div className="text-2xl font-semibold tabular-nums">{zero}</div>}
@@ -256,7 +265,7 @@ function RouteComponent() {
 
         <AccrualCard
           title={m.dash_last_month()}
-          description={m.dash_last_month_desc()}
+          description={m.dash_last_month_desc({ range: lastMonthRange })}
           icon={<CalendarIcon className="text-muted-foreground" />}
           gradient={cardGradients.lastMonth}
           values={lastMonthEarnings}
