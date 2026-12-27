@@ -1,13 +1,24 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@revenue-calc/ui/components/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@revenue-calc/ui/components/tabs";
-import { createFileRoute } from "@tanstack/react-router";
-import { ShieldCheckIcon } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { CalculatorIcon, ShieldCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { m } from "@/paraglide/messages";
 
+const legalTabs = ["privacy", "disclaimer", "calculations"] as const;
+type LegalTab = (typeof legalTabs)[number];
+
+function isLegalTab(value: string): value is LegalTab {
+  return (legalTabs as readonly string[]).includes(value);
+}
+
 export const Route = createFileRoute("/_auth/legal")({
   component: RouteComponent,
+  validateSearch: (search: Record<string, unknown>): { tab?: LegalTab } => {
+    const value = search.tab;
+    return typeof value === "string" && isLegalTab(value) ? { tab: value } : {};
+  },
 });
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -20,6 +31,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function RouteComponent() {
+  const { tab } = Route.useSearch();
+  const navigate = useNavigate();
+  const activeTab = tab ?? "privacy";
+
   return (
     <>
       <div>
@@ -27,10 +42,18 @@ function RouteComponent() {
         <p className="text-muted-foreground text-sm">{m.legal_desc()}</p>
       </div>
 
-      <Tabs defaultValue="privacy" className="gap-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (!isLegalTab(value)) return;
+          void navigate({ to: "/legal", search: value === "privacy" ? {} : { tab: value }, replace: true });
+        }}
+        className="gap-4"
+      >
         <TabsList>
           <TabsTrigger value="privacy">{m.legal_privacy()}</TabsTrigger>
           <TabsTrigger value="disclaimer">{m.legal_disclaimer()}</TabsTrigger>
+          <TabsTrigger value="calculations">{m.legal_calculations()}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="privacy">
@@ -77,6 +100,47 @@ function RouteComponent() {
               </Section>
               <Section title={m.legal_disclaimer_liability()}>
                 <p>{m.legal_disclaimer_liability_desc()}</p>
+              </Section>
+              <p className="text-muted-foreground text-xs">{m.legal_updated()}</p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="calculations">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <CalculatorIcon className="text-muted-foreground" />
+                {m.legal_calculations()}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-6">
+              <Section title={m.legal_calc_interest()}>
+                <p>{m.legal_calc_interest_desc()}</p>
+              </Section>
+              <Section title={m.legal_calc_monthly()}>
+                <p>{m.legal_calc_monthly_desc()}</p>
+              </Section>
+              <Section title={m.legal_calc_dashboard()}>
+                <p>{m.legal_calc_dashboard_desc()}</p>
+              </Section>
+              <Section title={m.legal_calc_payouts()}>
+                <p>{m.legal_calc_payouts_desc()}</p>
+              </Section>
+              <Section title={m.legal_calc_actual()}>
+                <p>{m.legal_calc_actual_desc()}</p>
+              </Section>
+              <Section title={m.legal_calc_switch()}>
+                <p>{m.legal_calc_switch_desc()}</p>
+              </Section>
+              <Section title={m.legal_calc_limits()}>
+                <ul className="list-disc space-y-2 ps-5">
+                  <li>{m.legal_calc_limit_holidays()}</li>
+                  <li>{m.legal_calc_limit_actual()}</li>
+                  <li>{m.legal_calc_limit_estimates()}</li>
+                  <li>{m.legal_calc_limit_simple()}</li>
+                  <li>{m.legal_calc_limit_rounding()}</li>
+                </ul>
               </Section>
               <p className="text-muted-foreground text-xs">{m.legal_updated()}</p>
             </CardContent>
