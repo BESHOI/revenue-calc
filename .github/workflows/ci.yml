@@ -37,13 +37,13 @@ jobs:
         run: pnpm install
 
       - name: Check types
-        run: pnpm type-check
+        run: pnpm check-types
 
       - name: Check Oxfmt
-        run: pnpm format:ci
+        run: pnpm exec oxfmt --check .
 
       - name: Check linting
-        run: pnpm lint
+        run: pnpm exec oxlint .
 
       - name: Check commit messages
         uses: wagoid/commitlint-github-action@v6
