@@ -23,7 +23,7 @@ import { ArrowLeftRightIcon, LockIcon, TrendingUpIcon } from "lucide-react";
 
 import type { BreakSwitchCert, BreakSwitchOffer, RedemptionPolicyRecord, SwitchEvaluation } from "@/lib/break-switch";
 import { evaluateCertSwitch, getSwitchTag } from "@/lib/break-switch";
-import { formatMoney } from "@/lib/cert-metrics";
+import { formatMoney, rateAt } from "@/lib/cert-metrics";
 import { formatIsoDate } from "@/lib/date";
 import { formatOfferRate, formatPercentBps, formatRateType, shortCertificateName } from "@/lib/format";
 import { m } from "@/paraglide/messages";
@@ -103,6 +103,10 @@ export function SwitchBreakdown({
   const { cert, policy, offer } = evaluation;
   const confidence = confidenceLabel(evaluation);
   const money = (value: number) => formatMoney(value, cert.currency, 2, locale);
+  const currentRateBps = rateAt(
+    { rateBps: cert.rateBps, startedAt: new Date(cert.startedAt), rateChanges: cert.rateChanges },
+    new Date(),
+  );
 
   return (
     <div className="flex flex-col gap-3 rounded-md border p-3">
@@ -113,7 +117,7 @@ export function SwitchBreakdown({
           </div>
           <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <span className="tabular-nums" dir="ltr">
-              {formatPercentBps(cert.rateBps, locale)}
+              {formatPercentBps(currentRateBps, locale)}
             </span>
             <span>{m.switch_remaining_months({ count: evaluation.remainingMonths })}</span>
           </div>
@@ -226,6 +230,10 @@ function SwitchOpportunityRow({
   const locale = getLocale();
   const { cert, offer } = evaluation;
   const money = (value: number) => formatMoney(value, cert.currency, 0, locale);
+  const currentRateBps = rateAt(
+    { rateBps: cert.rateBps, startedAt: new Date(cert.startedAt), rateChanges: cert.rateChanges },
+    new Date(),
+  );
 
   return (
     <Card>
@@ -239,7 +247,7 @@ function SwitchOpportunityRow({
               <span className="tabular-nums">{formatMoney(cert.amount, cert.currency, 0, locale)}</span>
               <span aria-hidden>·</span>
               <span className="tabular-nums" dir="ltr">
-                {formatPercentBps(cert.rateBps, locale)}
+                {formatPercentBps(currentRateBps, locale)}
               </span>
               <span aria-hidden>·</span>
               <span>{m.switch_remaining_months({ count: evaluation.remainingMonths })}</span>

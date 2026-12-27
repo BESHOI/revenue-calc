@@ -1,3 +1,15 @@
+import type { CertMetricsInput, RateChange } from "@revenue-calc/finance";
+import {
+  addDaysKey,
+  addMonthsKey,
+  dateKey,
+  interestForPeriod,
+  nextBusinessDayKey,
+  parseDateKey,
+} from "@revenue-calc/finance";
+
+export { addDaysKey, addMonthsKey, dateKey };
+
 export const HISTORICAL_RATE_SOURCE = "Historical rate dataset";
 
 type DateInput = Date | string;
@@ -15,6 +27,7 @@ export type BreakSwitchCert = {
   matureAt: DateInput;
   termMonths: number;
   payout?: CertPayout | null;
+  rateChanges?: RateChange[];
   redemptionRateBps?: number | null;
   redemptionQuotedAt?: DateInput | null;
 };
@@ -122,56 +135,19 @@ export type SwitchEvaluation = {
   estimated: boolean;
 };
 
-const EGYPT_WEEKEND_DAYS = new Set([5, 6]);
 const HISTORICAL_PERIOD_RE =
-  /Historical:\s*(\d{4}-\d{2}-\d{2})(?:\s+to\s+(\d{4}-\d{2}-\d{2}))?|Historical from\s+(\d{4}-\d{2}-\d{2})/i;
+  /Historical:\s*(\d{4}-\d{2}-\d{2})(?:\s+to\s+(\d{4}-\d{2}-\d{2}))?|Historical from\s*(\d{4}-\d{2}-\d{2})/i;
 
-function localDateKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+export function nextBusinessDay(value: string, holidays?: ReadonlySet<string>) {
+  return nextBusinessDayKey(value, holidays);
 }
 
-export function dateKey(value: DateInput) {
-  if (typeof value === "string") {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-    return localDateKey(new Date(value));
-  }
-  return localDateKey(value);
-}
-
-function parseDateKey(value: string) {
-  const [year = 0, month = 1, day = 1] = value.split("-").map(Number);
-  return { year, month, day };
-}
-
-function toUtcDate(value: string) {
-  const { year, month, day } = parseDateKey(value);
-  return new Date(Date.UTC(year, month - 1, day));
-}
-
-export function addDaysKey(value: string, days: number) {
-  const date = toUtcDate(value);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-export function addMonthsKey(value: string, months: number) {
-  const { year, month, day } = parseDateKey(value);
-  const targetMonth = month - 1 + months;
-  const lastDay = new Date(Date.UTC(year, targetMonth + 1, 0)).getUTCDate();
-  return `${new Date(Date.UTC(year, targetMonth, Math.min(day, lastDay))).toISOString().slice(0, 10)}`;
-}
-
-export function nextBusinessDay(value: string) {
-  let current = value;
-  for (let attempt = 0; attempt < 7; attempt += 1) {
-    current = addDaysKey(current, 1);
-    if (!EGYPT_WEEKEND_DAYS.has(toUtcDate(current).getUTCDay())) return current;
-  }
-  return current;
-}
-
-export function effectiveImportStartDate(value: string, rule?: ImportStartDateRule | string | null) {
-  return rule === "next_business_day" ? nextBusinessDay(value) : value;
+export function effectiveImportStartDate(
+  value: string,
+  rule?: ImportStartDateRule | string | null,
+  holidays?: ReadonlySet<string>,
+) {
+  return rule === "next_business_day" ? nextBusinessDay(value, holidays) : value;
 }
 
 export function fullMonthsBetween(from: DateInput, to: DateInput) {
@@ -332,6 +308,31 @@ function tierForMonth(tiers: RedemptionTier[], month: number) {
   return tiers.find((tier) => month >= tier.fromMonth && month < tier.toMonth) ?? tiers.at(-1) ?? null;
 }
 
+function toMetricsCert(cert: BreakSwitchCert): CertMetricsInput {
+  const startKey = dateKey(cert.startedAt);
+  const matureKey = dateKey(cert.matureAt);
+  return {
+    id: cert.id,
+    name: cert.name,
+    amount: cert.amount,
+    currency: cert.currency,
+    rateBps: cert.rateBps,
+    startedAt: new Date(`${startKey}T00:00:00`),
+    matureAt: new Date(`${matureKey}T00:00:00`),
+    termMonths: cert.termMonths,
+    payout: cert.payout,
+    rateChanges: cert.rateChanges,
+  };
+}
+
+function accruedForMonths(cert: BreakSwitchCert, months: number, fromMonths = 0) {
+  if (months <= 0) return 0;
+  const startKey = addMonthsKey(dateKey(cert.startedAt), fromMonths);
+  const endKey = addMonthsKey(startKey, months);
+  const metrics = toMetricsCert(cert);
+  return interestForPeriod(metrics, new Date(`${startKey}T00:00:00`), new Date(`${endKey}T00:00:00`), months);
+}
+
 function computeBreak(
   cert: BreakSwitchCert,
   policy: RedemptionPolicy,
@@ -342,8 +343,8 @@ function computeBreak(
   const lockedUntil = policy.lockMonths > 0 ? addMonthsKey(startKey, policy.lockMonths) : null;
   const atMaturity = cert.payout === "at_maturity";
   const years = elapsedMonths / 12;
-  const remainingYears = Math.max(0, remainingMonths) / 12;
-  const originalRate = cert.rateBps / 10_000;
+  const keepValue = cert.amount + accruedForMonths(cert, remainingMonths, elapsedMonths);
+  const elapsedInterest = accruedForMonths(cert, elapsedMonths);
 
   if (elapsedMonths < policy.lockMonths) {
     return {
@@ -356,7 +357,7 @@ function computeBreak(
       penalty: 0,
       cashBack: 0,
       effectiveRateBps: null,
-      keepValue: cert.amount * (1 + originalRate * remainingYears),
+      keepValue,
     };
   }
 
@@ -377,7 +378,7 @@ function computeBreak(
     };
   }
 
-  const paidInterest = atMaturity ? 0 : cert.amount * originalRate * years;
+  const paidInterest = atMaturity ? 0 : elapsedInterest;
   let retainedInterest = 0;
 
   if (policy.method === "recalc_rate") {
@@ -385,11 +386,12 @@ function computeBreak(
     retainedInterest = cert.amount * rate * years;
   } else if (policy.method === "rate_cut_pp") {
     const cut = (tierForMonth(policy.tiers, elapsedMonths)?.valueBps ?? 0) / 10_000;
-    retainedInterest = cert.amount * (originalRate - cut) * years;
+    retainedInterest = elapsedInterest - cert.amount * cut * years;
   } else if (policy.method === "profit_cut_pct") {
     const cut = (tierForMonth(policy.tiers, elapsedMonths)?.valueBps ?? 0) / 10_000;
-    retainedInterest = cert.amount * originalRate * years * (1 - cut);
+    retainedInterest = elapsedInterest * (1 - cut);
   }
+  retainedInterest = Math.min(elapsedInterest, Math.max(0, retainedInterest));
 
   const cashBack = cert.amount + retainedInterest - paidInterest;
   const penalty = Math.max(0, paidInterest - retainedInterest);
@@ -405,7 +407,7 @@ function computeBreak(
     penalty,
     cashBack,
     effectiveRateBps,
-    keepValue: cert.amount * (1 + originalRate * remainingYears),
+    keepValue,
   };
 }
 
@@ -569,6 +571,7 @@ export function impliedRedemptionRateBps(input: {
   startedAt: DateInput;
   asOf: DateInput;
   payout?: CertPayout | null;
+  rateChanges?: RateChange[];
   redemptionAmount?: number | null;
   penalty?: number | null;
 }) {
@@ -576,7 +579,28 @@ export function impliedRedemptionRateBps(input: {
   if (months <= 0 || input.amount <= 0) return null;
 
   const years = months / 12;
-  const paid = input.payout === "at_maturity" ? 0 : ((input.amount * input.rateBps) / 10_000) * years;
+  const startKey = dateKey(input.startedAt);
+  const start = new Date(`${startKey}T00:00:00`);
+  const end = new Date(`${addMonthsKey(startKey, months)}T00:00:00`);
+  const paid =
+    input.payout === "at_maturity"
+      ? 0
+      : interestForPeriod(
+          {
+            name: "",
+            amount: input.amount,
+            currency: "EGP",
+            rateBps: input.rateBps,
+            startedAt: start,
+            matureAt: new Date(`${addMonthsKey(startKey, Math.max(months, 1))}T00:00:00`),
+            termMonths: Math.max(months, 1),
+            payout: input.payout,
+            rateChanges: input.rateChanges,
+          },
+          start,
+          end,
+          months,
+        );
   const penalty =
     input.penalty != null
       ? input.penalty
@@ -596,6 +620,6 @@ export function quoteDerivationNote(cert: BreakSwitchCert, asOf: DateInput) {
   if (months <= 0) return null;
   return {
     months,
-    paidInterest: cert.payout === "at_maturity" ? 0 : ((cert.amount * cert.rateBps) / 10_000) * (months / 12),
+    paidInterest: cert.payout === "at_maturity" ? 0 : accruedForMonths(cert, months),
   };
 }

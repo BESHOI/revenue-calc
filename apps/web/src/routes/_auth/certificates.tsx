@@ -77,6 +77,7 @@ import { toast } from "sonner";
 import * as z from "zod";
 
 import { SwitchTagBadge } from "@/components/break-switch-card";
+import { BulkRateChangeDialog } from "@/components/bulk-rate-change-dialog";
 import { CertForm } from "@/components/cert-form";
 import { DataPagination } from "@/components/data-pagination";
 import { RedemptionDialog } from "@/components/redemption-dialog";
@@ -84,7 +85,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { bankDisplayName } from "@/lib/bank-names";
 import { HISTORICAL_RATE_SOURCE, evaluateCertSwitch, getSwitchTag } from "@/lib/break-switch";
 import { downloadBase64, downloadFile } from "@/lib/cert-export";
-import { localDateKey, startOfMonth } from "@/lib/cert-metrics";
+import { localDateKey, rateAt, startOfMonth } from "@/lib/cert-metrics";
 import { formatDate, formatIsoDate } from "@/lib/date";
 import { formatTermMonths } from "@/lib/format";
 import { PAGE_SIZE } from "@/lib/pagination";
@@ -281,12 +282,14 @@ function RouteComponent() {
       },
     }),
   );
+  const rateChangeCertsQuery = useQuery(orpc.certs.list.queryOptions());
   const banksQuery = useQuery(orpc.banks.list.queryOptions());
   const myBanksQuery = useQuery(orpc.userBanks.list.queryOptions());
   const ratesQuery = useQuery(orpc.certRates.list.queryOptions({ input: { includeHistorical: true } }));
   const policiesQuery = useQuery(orpc.redemptionPolicies.list.queryOptions());
 
   const [formOpen, setFormOpen] = useState(false);
+  const [rateChangeOpen, setRateChangeOpen] = useState(false);
   const [switchTarget, setSwitchTarget] = useState<Cert | null>(null);
   const [formVersion, setFormVersion] = useState(0);
   const [editingCert, setEditingCert] = useState<Cert | null>(null);
@@ -365,6 +368,7 @@ function RouteComponent() {
   );
   const loading =
     certsQuery.isPending ||
+    rateChangeCertsQuery.isPending ||
     banksQuery.isPending ||
     myBanksQuery.isPending ||
     ratesQuery.isPending ||
@@ -729,6 +733,9 @@ function RouteComponent() {
                   {filterCount}
                 </Badge>
               )}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => setRateChangeOpen(true)}>
+              {m.certs_change_rate()}
             </Button>
             <Button type="button" size="sm" onClick={() => openForm(null)}>
               <PlusIcon data-icon="inline-start" />
@@ -1114,7 +1121,9 @@ function RouteComponent() {
                         <TableCell className="tabular-nums">
                           {cert.amount.toLocaleString()} {cert.currency}
                         </TableCell>
-                        <TableCell className="text-right font-medium tabular-nums">{cert.rateBps / 100}%</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {rateAt(cert, now) / 100}%
+                        </TableCell>
                         <TableCell className="whitespace-nowrap">{formatTermMonths(cert.termMonths)}</TableCell>
                         <TableCell className="text-muted-foreground hidden whitespace-nowrap md:table-cell">
                           <time dateTime={cert.matureAt.toISOString()}>{formatDate(cert.matureAt)}</time>
@@ -1226,6 +1235,15 @@ function RouteComponent() {
           )}
         </CardContent>
       </Card>
+
+      <BulkRateChangeDialog
+        open={rateChangeOpen}
+        onClose={() => setRateChangeOpen(false)}
+        certs={rateChangeCertsQuery.data ?? []}
+        banks={banks}
+        bankLabel={bankLabel}
+        today={now}
+      />
 
       {switchTarget && (
         <RedemptionDialog

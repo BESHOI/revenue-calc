@@ -32,7 +32,7 @@ import { CertForm } from "@/components/cert-form";
 import { CertificateSwitchPanel } from "@/components/certificate-switch-panel";
 import { bankDisplayName } from "@/lib/bank-names";
 import { HISTORICAL_RATE_SOURCE, evaluateCertSwitch } from "@/lib/break-switch";
-import { formatMoney } from "@/lib/cert-metrics";
+import { formatMoney, rateAt } from "@/lib/cert-metrics";
 import { formatDate } from "@/lib/date";
 import { formatPayout, formatPercentBps, formatTermMonths, shortCertificateName } from "@/lib/format";
 import { useMidnight } from "@/lib/use-midnight";
@@ -93,12 +93,24 @@ function RouteComponent() {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const removeRateChange = useMutation({
+    mutationFn: (id: string) => client.certs.removeRateChange({ id }),
+    onSuccess: async () => {
+      toast.success(m.rate_change_removed());
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: orpc.certs.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.activity.key() }),
+      ]);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : m.rate_change_remove_failed()),
+  });
 
   const certQuery = useQuery(orpc.certs.get.queryOptions({ input: { id: certId }, retry: false }));
   const banksQuery = useQuery(orpc.banks.list.queryOptions());
   const myBanksQuery = useQuery(orpc.userBanks.list.queryOptions());
   const ratesQuery = useQuery(orpc.certRates.list.queryOptions({ input: { includeHistorical: true } }));
   const policiesQuery = useQuery(orpc.redemptionPolicies.list.queryOptions());
+  const rateChangesQuery = useQuery(orpc.certs.rateChanges.queryOptions());
 
   const deleteCert = useMutation({
     mutationFn: (id: string) => client.certs.remove({ id }),
@@ -135,10 +147,19 @@ function RouteComponent() {
     );
   }
 
-  if (banksQuery.isPending || myBanksQuery.isPending || ratesQuery.isPending || policiesQuery.isPending) {
+  if (
+    banksQuery.isPending ||
+    myBanksQuery.isPending ||
+    ratesQuery.isPending ||
+    policiesQuery.isPending ||
+    rateChangesQuery.isPending
+  ) {
     return <CertificateDetailSkeleton />;
   }
 
+  const certRateById = new Map(
+    (rateChangesQuery.data ?? []).map((change) => [`${change.effectiveOn}:${change.rateBps}`, change]),
+  );
   const banks = banksQuery.data ?? [];
   const bankById = new Map(banks.map((bank) => [bank.id, bank]));
   const bank = cert.bankId ? bankById.get(cert.bankId) : null;
@@ -163,7 +184,7 @@ function RouteComponent() {
 
   const overviewItems = [
     { label: m.certs_col_amount(), value: formatMoney(cert.amount, cert.currency, 0, locale) },
-    { label: m.certs_col_rate(), value: formatPercentBps(cert.rateBps, locale) },
+    { label: m.certs_col_rate(), value: formatPercentBps(rateAt(cert, now), locale) },
     { label: m.certs_col_term(), value: formatTermMonths(cert.termMonths) },
     { label: m.cert_detail_payout(), value: formatPayout(cert.payout) ?? cert.payout },
     { label: m.cert_detail_started(), value: formatDate(cert.startedAt, locale) },
@@ -230,6 +251,56 @@ function RouteComponent() {
               <div className="font-semibold tabular-nums">{item.value}</div>
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{m.rate_history_title()}</CardTitle>
+          <CardDescription>{m.rate_history_desc()}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="text-muted-foreground text-xs">
+            {m.rate_history_base({
+              rate: formatPercentBps(cert.rateBps, locale),
+              date: formatDate(cert.startedAt, locale),
+            })}
+          </div>
+          {(cert.rateChanges ?? []).length > 0 ? (
+            <ul className="mt-3 divide-y">
+              {(cert.rateChanges ?? []).map((change) => {
+                const row = certRateById.get(`${change.effectiveOn}:${change.rateBps}`);
+                return (
+                  <li
+                    key={`${change.effectiveOn}-${change.rateBps}`}
+                    className="flex items-center justify-between gap-3 py-2"
+                  >
+                    <div className="text-sm">
+                      <span className="font-medium tabular-nums">{formatPercentBps(change.rateBps, locale)}</span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {formatDate(new Date(`${change.effectiveOn}T00:00:00`), locale)}
+                      </span>
+                    </div>
+                    {row && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={removeRateChange.isPending}
+                        onClick={() => removeRateChange.mutate(row.id)}
+                      >
+                        <Trash2Icon data-icon="inline-start" />
+                        {m.common_delete()}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground mt-3 text-sm">{m.rate_history_empty()}</p>
+          )}
         </CardContent>
       </Card>
 

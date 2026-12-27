@@ -65,6 +65,7 @@ export function CertificateSwitchPanel({
           startedAt: cert.startedAt,
           asOf: effectiveQuoteDate,
           payout: cert.payout,
+          rateChanges: cert.rateChanges,
           redemptionAmount: parsedAmount,
         })
       : penalty.trim() !== "" && Number.isFinite(parsedPenalty)
@@ -74,6 +75,7 @@ export function CertificateSwitchPanel({
             startedAt: cert.startedAt,
             asOf: effectiveQuoteDate,
             payout: cert.payout,
+            rateChanges: cert.rateChanges,
             penalty: Math.abs(parsedPenalty),
           })
         : null);

@@ -121,11 +121,18 @@ function RouteComponent() {
               <Section title={m.legal_calc_monthly()}>
                 <p>{m.legal_calc_monthly_desc()}</p>
               </Section>
+              <Section title={m.legal_calc_rates()}>
+                <p>{m.legal_calc_rates_desc()}</p>
+              </Section>
               <Section title={m.legal_calc_dashboard()}>
                 <p>{m.legal_calc_dashboard_desc()}</p>
               </Section>
               <Section title={m.legal_calc_payouts()}>
                 <p>{m.legal_calc_payouts_desc()}</p>
+                <p className="text-xs">{m.legal_calc_holidays_last_updated()}</p>
+              </Section>
+              <Section title={m.legal_calc_rounding()}>
+                <p>{m.legal_calc_rounding_desc()}</p>
               </Section>
               <Section title={m.legal_calc_actual()}>
                 <p>{m.legal_calc_actual_desc()}</p>
@@ -138,6 +145,7 @@ function RouteComponent() {
                   <li>{m.legal_calc_limit_holidays()}</li>
                   <li>{m.legal_calc_limit_actual()}</li>
                   <li>{m.legal_calc_limit_estimates()}</li>
+                  <li>{m.legal_calc_limit_rates()}</li>
                   <li>{m.legal_calc_limit_simple()}</li>
                   <li>{m.legal_calc_limit_rounding()}</li>
                 </ul>

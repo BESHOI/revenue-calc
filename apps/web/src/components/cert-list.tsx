@@ -5,6 +5,7 @@ import { Skeleton } from "@revenue-calc/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 
 import { bankDisplayName } from "@/lib/bank-names";
+import { rateAt } from "@/lib/cert-metrics";
 import { formatDate } from "@/lib/date";
 import { formatTermMonths } from "@/lib/format";
 import { m } from "@/paraglide/messages";
@@ -59,7 +60,7 @@ export function CertList({ bankId, showBank = true }: CertListProps) {
                     </div>
                     <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
                       {showBank && <span>{bank ? bankDisplayName(bank, locale) : m.common_no_bank()}</span>}
-                      <span>{cert.rateBps / 100}%</span>
+                      <span>{rateAt(cert, new Date()) / 100}%</span>
                       <span>{formatTermMonths(cert.termMonths)}</span>
                       <span>{m.cert_list_matures({ date: formatDate(cert.matureAt) })}</span>
                     </div>

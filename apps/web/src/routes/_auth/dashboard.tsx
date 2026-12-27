@@ -35,8 +35,10 @@ import {
   accrualSummary,
   addDays,
   formatMoney,
+  formatPiastres,
   payoutSummary,
   percentChange,
+  piastresToEgp,
   sortCurrencyTotals,
   upcomingPayouts,
 } from "@/lib/cert-metrics";
@@ -162,10 +164,13 @@ function RouteComponent() {
   const allBanksQuery = useQuery(orpc.banks.list.queryOptions());
   const allRatesQuery = useQuery(orpc.certRates.list.queryOptions({ input: { includeHistorical: true } }));
   const policiesQuery = useQuery(orpc.redemptionPolicies.list.queryOptions());
+  const holidaysQuery = useQuery(orpc.bankHolidays.list.queryOptions());
+  const actualPayoutsQuery = useQuery(orpc.payouts.list.queryOptions());
   const marketQuery = useMarketOverview();
 
   const banks = banksQuery.data ?? [];
   const bankById = new Map((allBanksQuery.data ?? []).map((bank) => [bank.id, bank]));
+  const holidays = new Set((holidaysQuery.data ?? []).map((holiday) => holiday.date));
   const certs = (certsQuery.data ?? []).map((cert) => ({
     ...cert,
     payoutDateRule: cert.bankId ? (bankById.get(cert.bankId)?.payoutDateRule ?? null) : null,
@@ -177,16 +182,26 @@ function RouteComponent() {
   const market = marketQuery.data;
   const now = useMidnight();
   const inflationBps = inflationBpsFromText(market?.stats.headlineInflation);
-  const payoutsSummary = payoutSummary(certs, now);
+  const actualPayouts = (actualPayoutsQuery.data ?? []).map((payout) => ({
+    certId: payout.certId,
+    dueOn: payout.dueOn,
+    receivedAt: payout.receivedAt,
+    amountPiastres: payout.amountPiastres,
+    currency: payout.currency,
+    kind: payout.kind,
+  }));
+  const payoutsSummary = payoutSummary(certs, now, actualPayouts, holidays);
   const accrual = accrualSummary(certs, now);
-  const todayEarnings = sortCurrencyTotals(payoutsSummary.today);
+  const toEgpMap = (map: Map<string, number>) =>
+    new Map([...map.entries()].map(([currency, amount]) => [currency, piastresToEgp(amount)]));
+  const todayEarnings = sortCurrencyTotals(toEgpMap(payoutsSummary.today));
   const monthEarnings = sortCurrencyTotals(accrual.month);
   const lastMonthEarnings = sortCurrencyTotals(accrual.previousMonth);
-  const tomorrowEarnings = sortCurrencyTotals(payoutsSummary.tomorrow);
+  const tomorrowEarnings = sortCurrencyTotals(toEgpMap(payoutsSummary.tomorrow));
   const currentMonthRange = monthRangeLabel(now, locale);
   const lastMonthRange = monthRangeLabel(new Date(now.getFullYear(), now.getMonth() - 1, 1), locale);
   const zero = formatMoney(0, certs[0]?.currency ?? "EGP", 2, locale);
-  const upcoming = upcomingPayouts(certs, now, addDays(now, 7)).slice(0, 5);
+  const upcoming = upcomingPayouts(certs, now, addDays(now, 7), holidays, actualPayouts).slice(0, 5);
 
   const offersByBank = new Map<string, typeof currentOffers>();
   for (const rate of currentOffers) {
@@ -237,7 +252,7 @@ function RouteComponent() {
           icon={<TrendingUpIcon className="text-muted-foreground" />}
           gradient={cardGradients.earnings}
           values={todayEarnings}
-          pending={certsQuery.isPending}
+          pending={certsQuery.isPending || holidaysQuery.isPending || actualPayoutsQuery.isPending}
           trend={{ change: trendFor(payoutsSummary.today, payoutsSummary.yesterday), label: m.dash_vs_yesterday() }}
           empty={<div className="text-2xl font-semibold tabular-nums">{zero}</div>}
         />
@@ -470,7 +485,7 @@ function RouteComponent() {
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="text-sm font-semibold tabular-nums">
-                          {formatMoney(payout.amount, payout.currency, 2, locale)}
+                          {formatPiastres(payout.amountPiastres, payout.currency, locale)}
                         </div>
                         <div className="text-muted-foreground mt-0.5 text-[10px]">
                           {payout.kind === "maturity" ? m.dash_maturity_payout() : m.dash_interest_payout()}
