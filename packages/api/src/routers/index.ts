@@ -5,6 +5,7 @@ import { bankRepository } from "@revenue-calc/db/repositories/banks";
 import { certRateRepository } from "@revenue-calc/db/repositories/cert-rates";
 import { certRepository } from "@revenue-calc/db/repositories/certs";
 import { feedbackRepository } from "@revenue-calc/db/repositories/feedback";
+import { redemptionPolicyRepository } from "@revenue-calc/db/repositories/redemption-policies";
 import { userBankRepository } from "@revenue-calc/db/repositories/user-banks";
 import { selectActivityEventSchema } from "@revenue-calc/db/schema/activity-events";
 import { selectBankSchema } from "@revenue-calc/db/schema/banks";
@@ -16,9 +17,11 @@ import {
   deleteCertSchema,
   deleteManyCertsSchema,
   selectCertSchema,
+  setCertRedemptionSchema,
   updateCertSchema,
 } from "@revenue-calc/db/schema/certs";
 import { createFeedbackSchema } from "@revenue-calc/db/schema/feedback";
+import { selectRedemptionPolicySchema } from "@revenue-calc/db/schema/redemption-policies";
 import * as z from "zod";
 
 import { certService } from "../features/certs/service";
@@ -70,6 +73,11 @@ export const appRouter = {
       .output(z.array(selectCertRateSchema))
       .handler(({ input }) => certRateRepository.findAll(input?.includeHistorical ?? false)),
   },
+  redemptionPolicies: {
+    list: publicProcedure
+      .output(z.array(selectRedemptionPolicySchema))
+      .handler(() => redemptionPolicyRepository.findAll()),
+  },
   activity: {
     list: protectedProcedure
       .input(
@@ -114,6 +122,10 @@ export const appRouter = {
       .input(createCertSchema)
       .output(selectCertSchema)
       .handler(({ input, context }) => certService.create(input, context.session.user.id)),
+    get: protectedProcedure
+      .input(z.object({ id: z.uuid() }))
+      .output(selectCertSchema)
+      .handler(({ input, context }) => certService.get(input.id, context.session.user.id)),
     list: protectedProcedure
       .input(
         z
@@ -136,6 +148,10 @@ export const appRouter = {
       .input(updateCertSchema)
       .output(selectCertSchema)
       .handler(({ input, context }) => certService.update(input, context.session.user.id)),
+    setRedemption: protectedProcedure
+      .input(setCertRedemptionSchema)
+      .output(selectCertSchema)
+      .handler(({ input, context }) => certService.setRedemption(input, context.session.user.id)),
     remove: protectedProcedure
       .input(deleteCertSchema)
       .output(z.object({ id: z.string() }))

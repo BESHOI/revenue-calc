@@ -5,7 +5,7 @@ import { activityRepository } from "@revenue-calc/db/repositories/activity-event
 import { certPayoutRepository } from "@revenue-calc/db/repositories/cert-payouts";
 import type { CertFilters } from "@revenue-calc/db/repositories/certs";
 import { certRepository } from "@revenue-calc/db/repositories/certs";
-import type { CreateCertInput, UpdateCertInput } from "@revenue-calc/db/schema/certs";
+import type { CreateCertInput, SetCertRedemptionInput, UpdateCertInput } from "@revenue-calc/db/schema/certs";
 import { certSnapshot } from "@revenue-calc/db/schema/certs";
 import { addMonths } from "date-fns";
 
@@ -100,6 +100,12 @@ export const certService = {
     });
   },
 
+  get: async (id: string, userId: string) => {
+    const cert = await certRepository.findByIdForUser(id, userId);
+    if (!cert) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+    return cert;
+  },
+
   update: async (input: UpdateCertInput, userId: string) => {
     const { id, ...values } = input;
 
@@ -108,6 +114,14 @@ export const certService = {
       if (!before) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
 
       const name = values.name?.trim() || `cert-${id.slice(0, 8)}`;
+      const quoteInvalidated =
+        before.bankId !== values.bankId ||
+        before.amount !== values.amount ||
+        before.currency !== values.currency ||
+        before.rateBps !== values.rateBps ||
+        before.startedAt.getTime() !== values.startedAt.getTime() ||
+        before.termMonths !== values.termMonths ||
+        before.payout !== values.payout;
       const cert = await certRepository.updateForUser(
         id,
         userId,
@@ -115,10 +129,31 @@ export const certService = {
           ...values,
           name,
           matureAt: addMonths(values.startedAt, values.termMonths),
+          ...(quoteInvalidated ? { redemptionRateBps: null, redemptionQuotedAt: null } : {}),
         },
         tx,
       );
 
+      if (!cert) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      await logCertificate(tx, userId, "update", cert.id, certSnapshot(before), certSnapshot(cert));
+      return cert;
+    });
+  },
+
+  setRedemption: async (input: SetCertRedemptionInput, userId: string) => {
+    return db.transaction(async (tx) => {
+      const before = await certRepository.findByIdForUserForUpdate(input.id, userId, tx);
+      if (!before) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+
+      const cert = await certRepository.setRedemptionForUser(
+        input.id,
+        userId,
+        {
+          redemptionRateBps: input.redemptionRateBps,
+          redemptionQuotedAt: input.redemptionQuotedAt,
+        },
+        tx,
+      );
       if (!cert) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
       await logCertificate(tx, userId, "update", cert.id, certSnapshot(before), certSnapshot(cert));
       return cert;
