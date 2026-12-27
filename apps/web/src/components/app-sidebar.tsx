@@ -39,6 +39,7 @@ import {
   ShieldCheckIcon,
 } from "lucide-react";
 import type { ComponentProps } from "react";
+import { toast } from "sonner";
 
 import LanguageSwitcher from "@/components/language-switcher";
 import ThemeSwitcher from "@/components/theme-switcher";
@@ -180,13 +181,20 @@ function NavUser({ user }: { user: SessionUser }) {
               <DropdownMenuItem
                 variant="destructive"
                 onClick={() => {
-                  void authClient.signOut({
-                    fetchOptions: {
-                      onSuccess: () => {
-                        void navigate({ to: "/" });
+                  void authClient
+                    .signOut({
+                      fetchOptions: {
+                        onSuccess: () => {
+                          void navigate({ to: "/" });
+                        },
+                        onError: () => {
+                          toast.error(m.common_error());
+                        },
                       },
-                    },
-                  });
+                    })
+                    .catch(() => {
+                      toast.error(m.common_error());
+                    });
                 }}
               >
                 <LogOutIcon />
