@@ -16,7 +16,9 @@ export function formatDate(date: Date, locale: Locale = getLocale()): string {
 
 export function formatIsoDate(value: string, locale: Locale = getLocale()): string {
   const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return value;
+  if (!year || !month || !day) {
+    return value;
+  }
   return formatDate(new Date(year, month - 1, day), locale);
 }
 

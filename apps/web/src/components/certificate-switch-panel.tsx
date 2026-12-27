@@ -29,9 +29,9 @@ export function CertificateSwitchPanel({
   onCancel,
 }: {
   cert: BreakSwitchCert;
-  allRates: BreakSwitchOffer[];
-  currentOffers: BreakSwitchOffer[];
-  policies: RedemptionPolicyRecord[];
+  allRates: Array<BreakSwitchOffer>;
+  currentOffers: Array<BreakSwitchOffer>;
+  policies: Array<RedemptionPolicyRecord>;
   savedBankIds: Set<string>;
   bankLabel: (bankId: string) => string;
   now: Date;
@@ -42,7 +42,7 @@ export function CertificateSwitchPanel({
   const queryClient = useQueryClient();
   const todayKey = localDateKey(now);
   const [ratePercent, setRatePercent] = useState(
-    cert.redemptionRateBps != null ? String(cert.redemptionRateBps / 100) : "",
+    cert.redemptionRateBps !== null && cert.redemptionRateBps !== undefined ? String(cert.redemptionRateBps / 100) : "",
   );
   const [redemptionAmount, setRedemptionAmount] = useState("");
   const [penalty, setPenalty] = useState("");
@@ -80,7 +80,7 @@ export function CertificateSwitchPanel({
           })
         : null);
   const hasInput = ratePercent.trim() !== "" || redemptionAmount.trim() !== "" || penalty.trim() !== "";
-  const invalidInput = hasInput && derivedRateBps == null;
+  const invalidInput = hasInput && (derivedRateBps === null || derivedRateBps === undefined);
   const note = quoteDerivationNote(cert, effectiveQuoteDate);
 
   const offerPool =
@@ -97,13 +97,17 @@ export function CertificateSwitchPanel({
     mutationFn: (input: { redemptionRateBps: number | null; redemptionQuotedAt: Date | null }) =>
       client.certs.setRedemption({ id: cert.id, ...input }),
     onSuccess: async (_, variables) => {
-      if (variables.redemptionRateBps == null) {
+      if (variables.redemptionRateBps === null || variables.redemptionRateBps === undefined) {
         setRatePercent("");
         setRedemptionAmount("");
         setPenalty("");
         setQuoteDate(todayKey);
       }
-      toast.success(variables.redemptionRateBps == null ? m.redeem_clear_saved() : m.redeem_saved());
+      toast.success(
+        variables.redemptionRateBps === null || variables.redemptionRateBps === undefined
+          ? m.redeem_clear_saved()
+          : m.redeem_saved(),
+      );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orpc.certs.key() }),
         queryClient.invalidateQueries({ queryKey: orpc.activity.key() }),
@@ -114,7 +118,7 @@ export function CertificateSwitchPanel({
       toast.error(
         error instanceof Error
           ? error.message
-          : variables.redemptionRateBps == null
+          : variables.redemptionRateBps === null || variables.redemptionRateBps === undefined
             ? m.redeem_clear_failed()
             : m.redeem_save_failed(),
       );
@@ -122,7 +126,9 @@ export function CertificateSwitchPanel({
   });
 
   const submit = () => {
-    if (derivedRateBps == null) return;
+    if (derivedRateBps === null || derivedRateBps === undefined) {
+      return;
+    }
     saveQuote.mutate({
       redemptionRateBps: derivedRateBps,
       redemptionQuotedAt: new Date(`${effectiveQuoteDate}T00:00:00.000Z`),
@@ -207,7 +213,7 @@ export function CertificateSwitchPanel({
           </Field>
         </FieldGroup>
         <div className="mt-3 text-xs">
-          {derivedRateBps != null ? (
+          {derivedRateBps !== null && derivedRateBps !== undefined ? (
             <p className="text-emerald-700 dark:text-emerald-400">
               {m.redeem_derived({ rate: formatPercentBps(derivedRateBps, locale) })}
               {note && (
@@ -231,10 +237,10 @@ export function CertificateSwitchPanel({
         </div>
       </div>
 
-      <SwitchBreakdown evaluation={evaluation} bankLabel={bankLabel} />
+      <SwitchBreakdown evaluation={evaluation} bankLabel={bankLabel} now={now} />
 
       <div className="flex flex-wrap justify-end gap-2">
-        {cert.redemptionRateBps != null && (
+        {cert.redemptionRateBps !== null && cert.redemptionRateBps !== undefined && (
           <Button
             type="button"
             variant="outline"
@@ -249,7 +255,11 @@ export function CertificateSwitchPanel({
             {m.common_cancel()}
           </Button>
         )}
-        <Button type="button" disabled={derivedRateBps == null || saveQuote.isPending} onClick={submit}>
+        <Button
+          type="button"
+          disabled={derivedRateBps === null || derivedRateBps === undefined || saveQuote.isPending}
+          onClick={submit}
+        >
           {saveQuote.isPending && <Spinner data-icon="inline-start" />}
           {saveQuote.isPending ? m.redeem_saving() : m.redeem_save()}
         </Button>

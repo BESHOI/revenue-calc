@@ -21,7 +21,9 @@ export function useMidnight() {
     schedule();
 
     const onVisibility = () => {
-      if (document.visibilityState === "visible") setNow(new Date());
+      if (document.visibilityState === "visible") {
+        setNow(new Date());
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
 

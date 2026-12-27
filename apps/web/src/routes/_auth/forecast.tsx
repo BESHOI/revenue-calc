@@ -87,7 +87,7 @@ function RouteComponent() {
 
   const fixedRate = fixed ? annualizedRateBps(fixed) / 100 : 0;
   const variableCurrent = variable ? annualizedRateBps(variable) / 100 : 0;
-  const expectedVariable = expected == null ? variableCurrent : Number(expected) || 0;
+  const expectedVariable = expected === null || expected === undefined ? variableCurrent : Number(expected) || 0;
   const amount = Number(principal) || 0;
   const term = Number(years) || 0;
   const fixedTotal = (amount * fixedRate * term) / 100;
@@ -187,8 +187,10 @@ function RouteComponent() {
                 <ToggleGroup
                   value={[risk]}
                   onValueChange={(value) => {
-                    const next = value[0];
-                    if (next) setRisk(next as Risk);
+                    const next = riskOptions.find((option) => option.value === value[0]);
+                    if (next) {
+                      setRisk(next.value);
+                    }
                   }}
                 >
                   {riskOptions.map((option) => (

@@ -7,7 +7,7 @@ import { Skeleton } from "@revenue-calc/ui/components/skeleton";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import * as z from "zod";
+import { z } from "zod";
 
 import LanguageSwitcher from "@/components/language-switcher";
 import ThemeSwitcher from "@/components/theme-switcher";
@@ -63,15 +63,18 @@ function RouteComponent() {
     },
     onSubmit: async ({ value }) => {
       const { error } = await authClient.updateUser({ name: value.name });
-      if (error) toast.error(error.message || m.auth_failed_update());
-      else {
+      if (error) {
+        toast.error(error.message || m.auth_failed_update());
+      } else {
         toast.success(m.auth_name_updated());
         await refetch();
       }
     },
   });
 
-  if (isPending) return <SettingsSkeleton />;
+  if (isPending) {
+    return <SettingsSkeleton />;
+  }
   if (!session) {
     return (
       <Empty className="border">
@@ -120,7 +123,7 @@ function RouteComponent() {
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          form.handleSubmit();
+          void form.handleSubmit();
         }}
       >
         <FieldGroup>

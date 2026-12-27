@@ -38,7 +38,9 @@ export function DataPagination({
   onPageSizeChange,
   onPagePrefetch,
 }: DataPaginationProps) {
-  if (totalPages <= 1 && pageSize === PAGE_SIZE) return null;
+  if (totalPages <= 1 && pageSize === PAGE_SIZE) {
+    return null;
+  }
 
   return (
     <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
@@ -56,7 +58,9 @@ export function DataPagination({
               className={cn("rtl:[&_svg]:rotate-180", page <= 1 && "pointer-events-none opacity-50")}
               onMouseEnter={() => onPagePrefetch?.(page - 1)}
               onClick={() => {
-                if (page > 1) onPageChange(page - 1);
+                if (page > 1) {
+                  onPageChange(page - 1);
+                }
               }}
             />
           </PaginationItem>
@@ -85,7 +89,9 @@ export function DataPagination({
               className={cn("rtl:[&_svg]:rotate-180", page >= totalPages && "pointer-events-none opacity-50")}
               onMouseEnter={() => onPagePrefetch?.(page + 1)}
               onClick={() => {
-                if (page < totalPages) onPageChange(page + 1);
+                if (page < totalPages) {
+                  onPageChange(page + 1);
+                }
               }}
             />
           </PaginationItem>
@@ -97,7 +103,9 @@ export function DataPagination({
         <Select
           value={pageSize}
           onValueChange={(value) => {
-            if (value == null) return;
+            if (value === null || value === undefined) {
+              return;
+            }
             onPageSizeChange(value);
             onPageChange(1);
           }}

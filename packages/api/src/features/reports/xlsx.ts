@@ -137,12 +137,12 @@ const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 function summarySheet(input: {
   certificateCount: number;
-  rows: XlsxRow[];
-  summary: XlsxSummary[];
+  rows: Array<XlsxRow>;
+  summary: Array<XlsxSummary>;
   period: string;
   generatedAt: string;
 }) {
-  const rows: string[] = [
+  const rows: Array<string> = [
     row(1, 30, textCell("A1", "Payout report", STYLE.title)),
     row(2, 18, textCell("A2", `Period: ${input.period} · Generated: ${input.generatedAt}`, STYLE.subtitle)),
     row(3, 8, ""),
@@ -213,7 +213,7 @@ function summarySheet(input: {
 </worksheet>`;
 }
 
-function detailsSheet(input: { rows: XlsxRow[]; summary: XlsxSummary[] }) {
+function detailsSheet(input: { rows: Array<XlsxRow>; summary: Array<XlsxSummary> }) {
   const headers = [
     "Date",
     "Type",
@@ -234,7 +234,7 @@ function detailsSheet(input: { rows: XlsxRow[]; summary: XlsxSummary[] }) {
     32,
     headers.map((header, index) => textCell(`${columnName(index)}1`, header, STYLE.header)).join(""),
   );
-  const rows: string[] = [headerRow];
+  const rows: Array<string> = [headerRow];
 
   input.rows.forEach((item, index) => {
     const rowIndex = index + 2;
@@ -298,8 +298,8 @@ function detailsSheet(input: { rows: XlsxRow[]; summary: XlsxSummary[] }) {
 }
 
 export function buildPayoutXlsx(input: {
-  rows: XlsxRow[];
-  summary: XlsxSummary[];
+  rows: Array<XlsxRow>;
+  summary: Array<XlsxSummary>;
   certificateCount: number;
   period: string;
   generatedAt: string;

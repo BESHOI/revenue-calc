@@ -3,6 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@revenue-calc/ui/compo
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CalculatorIcon, ShieldCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { z } from "zod";
 
 import { m } from "@/paraglide/messages";
 
@@ -10,15 +11,16 @@ const legalTabs = ["privacy", "disclaimer", "calculations"] as const;
 type LegalTab = (typeof legalTabs)[number];
 
 function isLegalTab(value: string): value is LegalTab {
-  return (legalTabs as readonly string[]).includes(value);
+  return (legalTabs as ReadonlyArray<string>).includes(value);
 }
+
+const legalSearchSchema = z.object({
+  tab: z.enum(legalTabs).optional().catch(undefined),
+});
 
 export const Route = createFileRoute("/_auth/legal")({
   component: RouteComponent,
-  validateSearch: (search: Record<string, unknown>): { tab?: LegalTab } => {
-    const value = search.tab;
-    return typeof value === "string" && isLegalTab(value) ? { tab: value } : {};
-  },
+  validateSearch: legalSearchSchema,
 });
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -44,8 +46,10 @@ function RouteComponent() {
 
       <Tabs
         value={activeTab}
-        onValueChange={(value) => {
-          if (!isLegalTab(value)) return;
+        onValueChange={(value: string) => {
+          if (!isLegalTab(value)) {
+            return;
+          }
           void navigate({ to: "/legal", search: value === "privacy" ? {} : { tab: value }, replace: true });
         }}
         className="gap-4"

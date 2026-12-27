@@ -35,19 +35,21 @@ const DATE_TOKEN_RE = /\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}|\d{1,2}[- ][A-Za-z\u0600-
 function normalizeHeader(value: string) {
   return value
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
-function findColumn(headers: string[], aliases: string[]) {
+function findColumn(headers: Array<string>, aliases: Array<string>) {
   const exact = headers.findIndex((header) => aliases.includes(header));
-  if (exact >= 0) return exact;
+  if (exact >= 0) {
+    return exact;
+  }
   return headers.findIndex((header) => aliases.some((alias) => header.includes(alias)));
 }
 
 const DELIMITERS = [",", ";", "\t", "|"];
 
-function findHeader(rows: string[][]): CsvHeader | null {
+function findHeader(rows: Array<Array<string>>): CsvHeader | null {
   for (let index = 0; index < Math.min(rows.length, 100); index += 1) {
     const headers = rows[index].map(normalizeHeader);
     const date = findColumn(headers, DATE_ALIASES);
@@ -57,9 +59,15 @@ function findHeader(rows: string[][]): CsvHeader | null {
     const credit = findColumn(headers, CREDIT_ALIASES);
     const amount = findColumn(headers, AMOUNT_ALIASES);
 
-    if (date < 0 || description < 0 || balance < 0) continue;
-    if (date === description || date === balance || description === balance) continue;
-    if (amount < 0 && (debit < 0 || credit < 0)) continue;
+    if (date < 0 || description < 0 || balance < 0) {
+      continue;
+    }
+    if (date === description || date === balance || description === balance) {
+      continue;
+    }
+    if (amount < 0 && (debit < 0 || credit < 0)) {
+      continue;
+    }
 
     return {
       index,
@@ -77,8 +85,8 @@ function findHeader(rows: string[][]): CsvHeader | null {
 }
 
 function parseCsv(text: string, delimiter: string) {
-  const rows: string[][] = [];
-  let row: string[] = [];
+  const rows: Array<Array<string>> = [];
+  let row: Array<string> = [];
   let field = "";
   let quoted = false;
 
@@ -123,26 +131,35 @@ function parseCsv(text: string, delimiter: string) {
 }
 
 function parseAmount(value: string | undefined) {
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
 
   const trimmed = value.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
 
-  let cleaned = trimmed.replace(/[^\d.,()\-+]/g, "").trim();
-  if (!cleaned || /^[()+-]+$/.test(cleaned)) return null;
+  let cleaned = trimmed.replaceAll(/[^\d.,()\-+]/g, "").trim();
+  if (!cleaned || /^[()+-]+$/.test(cleaned)) {
+    return null;
+  }
 
   const lastComma = cleaned.lastIndexOf(",");
   const lastDot = cleaned.lastIndexOf(".");
 
   if (lastComma >= 0 && lastDot >= 0) {
-    if (lastComma > lastDot) cleaned = cleaned.replace(/\./g, "").replace(/,/g, ".");
-    else cleaned = cleaned.replace(/,/g, "");
+    if (lastComma > lastDot) {
+      cleaned = cleaned.replaceAll(".", "").replaceAll(",", ".");
+    } else {
+      cleaned = cleaned.replaceAll(",", "");
+    }
   } else if (lastComma >= 0) {
     const parts = cleaned.split(",");
     const thousands = parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3);
-    cleaned = thousands ? cleaned.replace(/,/g, "") : cleaned.replace(",", ".");
+    cleaned = thousands ? cleaned.replaceAll(",", "") : cleaned.replace(",", ".");
   } else if (lastDot >= 0 && cleaned.split(".").length > 2) {
-    cleaned = cleaned.replace(/\./g, "");
+    cleaned = cleaned.replaceAll(".", "");
   }
 
   const negative =
@@ -150,7 +167,7 @@ function parseAmount(value: string | undefined) {
     cleaned.startsWith("-") ||
     cleaned.endsWith("-") ||
     /DR\s*$/i.test(trimmed);
-  const number = Number(cleaned.replace(/[()\-+]/g, ""));
+  const number = Number(cleaned.replaceAll(/[()\-+]/g, ""));
   return Number.isFinite(number) ? (negative ? -number : number) : null;
 }
 
@@ -171,9 +188,14 @@ export function decodeCsvText(bytes: Uint8Array) {
   let oddZeros = 0;
 
   for (let index = 0; index < sampleLength; index += 1) {
-    if (bytes[index] !== 0) continue;
-    if (index % 2 === 0) evenZeros += 1;
-    else oddZeros += 1;
+    if (bytes[index] !== 0) {
+      continue;
+    }
+    if (index % 2 === 0) {
+      evenZeros += 1;
+    } else {
+      oddZeros += 1;
+    }
   }
 
   // UTF-16 text without a BOM is mostly ASCII with zero bytes in every other position.
@@ -184,14 +206,16 @@ export function decodeCsvText(bytes: Uint8Array) {
     return { text: new TextDecoder("utf-16be").decode(bytes), encoding: "utf-16be" };
   }
 
-  return { text: new TextDecoder().decode(bytes), encoding: "utf-8" };
+  return { text: new TextDecoder().decode(bytes), encoding: "utf8" };
 }
 
 function findTable(text: string) {
   for (const delimiter of DELIMITERS) {
     const rows = parseCsv(text, delimiter);
     const header = findHeader(rows);
-    if (header) return { rows, header };
+    if (header) {
+      return { rows, header };
+    }
   }
 
   return null;
@@ -214,7 +238,7 @@ function sampleDelimiter(text: string) {
 }
 
 export function parseCsvStatement(text: string): ParsedStatement {
-  const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const clean = text.replace(/^\uFEFF/, "").replaceAll(/\r\n?/g, "\n");
   const table = findTable(clean);
 
   if (!table) {
@@ -225,7 +249,9 @@ export function parseCsvStatement(text: string): ParsedStatement {
   }
 
   const { rows, header } = table;
-  if (rows.length > MAX_CSV_ROWS) throw new Error(`Statement must be ${MAX_CSV_ROWS} rows or fewer`);
+  if (rows.length > MAX_CSV_ROWS) {
+    throw new Error(`Statement must be ${MAX_CSV_ROWS} rows or fewer`);
+  }
 
   const lines = rows
     .slice(0, header.index)
@@ -237,10 +263,12 @@ export function parseCsvStatement(text: string): ParsedStatement {
   for (const row of rows.slice(header.index + 1)) {
     const valueDate = dateToken(row[header.valueDate]);
     const date = dateToken(row[header.date]) || valueDate;
-    const description = row[header.description]?.trim().replace(/\s+/g, " ");
+    const description = row[header.description]?.trim().replaceAll(/\s+/g, " ");
     const balance = parseAmount(row[header.balance]);
 
-    if (!date || !description || balance == null) continue;
+    if (!date || !description || balance === null || balance === undefined) {
+      continue;
+    }
 
     let debit: number | null = null;
     let credit: number | null = null;
@@ -248,16 +276,23 @@ export function parseCsvStatement(text: string): ParsedStatement {
     if (header.debit >= 0 && header.credit >= 0) {
       const debitValue = parseAmount(row[header.debit]);
       const creditValue = parseAmount(row[header.credit]);
-      debit = debitValue == null ? null : Math.abs(debitValue);
-      credit = creditValue == null ? null : Math.abs(creditValue);
+      debit = debitValue === null || debitValue === undefined ? null : Math.abs(debitValue);
+      credit = creditValue === null || creditValue === undefined ? null : Math.abs(creditValue);
     } else {
       const amount = parseAmount(row[header.amount]);
-      if (amount == null) continue;
-      if (amount < 0) debit = Math.abs(amount);
-      else credit = amount;
+      if (amount === null || amount === undefined) {
+        continue;
+      }
+      if (amount < 0) {
+        debit = Math.abs(amount);
+      } else {
+        credit = amount;
+      }
     }
 
-    if (debit == null && credit == null) continue;
+    if ((debit === null || debit === undefined) && (credit === null || credit === undefined)) {
+      continue;
+    }
 
     lines.push(
       [date, valueDate, description, debit ?? 0, credit ?? 0, balance].filter((part) => part !== "").join(" "),

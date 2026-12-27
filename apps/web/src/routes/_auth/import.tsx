@@ -94,7 +94,7 @@ type PreviewCert = {
   payout: CertPayout;
   renewable: boolean;
   termAuto: boolean;
-  warnings: string[];
+  warnings: Array<string>;
 };
 
 type TermOffer = {
@@ -120,7 +120,9 @@ function readBase64(file: File) {
 
 function parseDateValue(value: string) {
   const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return undefined;
+  if (!year || !month || !day) {
+    return undefined;
+  }
 
   const date = new Date(year, month - 1, day);
   return Number.isNaN(date.getTime()) ? undefined : date;
@@ -170,7 +172,9 @@ function DatePickerCell({
           locale={locale === "ar" ? arEG : enGB}
           dir={dir}
           onSelect={(date) => {
-            if (!date) return;
+            if (!date) {
+              return;
+            }
             onChange(formatDateValue(date));
             setOpen(false);
           }}
@@ -183,21 +187,33 @@ function DatePickerCell({
 }
 
 function warningLabel(warning: string) {
-  if (warning === "Rate not found") return m.import_rate_missing();
-  if (warning === "Term not found") return m.import_term_missing();
-  if (warning === "Rate inferred from previous certificate") return m.import_rate_inferred();
-  if (warning === "Term inferred from previous certificate") return m.import_term_inferred();
+  if (warning === "Rate not found") {
+    return m.import_rate_missing();
+  }
+  if (warning === "Term not found") {
+    return m.import_term_missing();
+  }
+  if (warning === "Rate inferred from previous certificate") {
+    return m.import_rate_inferred();
+  }
+  if (warning === "Term inferred from previous certificate") {
+    return m.import_term_inferred();
+  }
   return warning;
 }
 
-function withMissingWarnings(warnings: string[], cert: Pick<PreviewCert, "ratePercent" | "termMonths">) {
+function withMissingWarnings(warnings: Array<string>, cert: Pick<PreviewCert, "ratePercent" | "termMonths">) {
   const next = warnings.filter((warning) => warning !== "Rate not found" && warning !== "Term not found");
-  if (!cert.ratePercent.trim()) next.push("Rate not found");
-  if (!cert.termMonths.trim()) next.push("Term not found");
+  if (!cert.ratePercent.trim()) {
+    next.push("Rate not found");
+  }
+  if (!cert.termMonths.trim()) {
+    next.push("Term not found");
+  }
   return next;
 }
 
-function fillTerms(certs: PreviewCert[], bankId: string, offers: TermOffer[], recomputeAuto = false) {
+function fillTerms(certs: Array<PreviewCert>, bankId: string, offers: Array<TermOffer>, recomputeAuto = false) {
   return certs.map((cert) => {
     const cleared =
       recomputeAuto && cert.termAuto
@@ -209,27 +225,30 @@ function fillTerms(certs: PreviewCert[], bankId: string, offers: TermOffer[], re
           }
         : cert;
     const next = { ...cleared, warnings: withMissingWarnings(cleared.warnings, cleared) };
-    if (!bankId || next.termMonths || !next.ratePercent) return next;
+    if (!bankId || next.termMonths || !next.ratePercent) {
+      return next;
+    }
 
     const rateBps = Math.round(Number(next.ratePercent) * 100);
     const terms = [
       ...new Set(
-        offers
-          .filter(
-            (offer) =>
-              offer.bankId === bankId &&
-              offer.currency === next.currency &&
-              (offer.minAmount == null || offer.minAmount <= next.amount) &&
-              Math.abs(offer.rateBps - rateBps) <= 25,
-          )
-          .map((offer) => offer.termMonths),
+        offers.flatMap((offer) =>
+          offer.bankId === bankId &&
+          offer.currency === next.currency &&
+          (offer.minAmount === null || offer.minAmount === undefined || offer.minAmount <= next.amount) &&
+          Math.abs(offer.rateBps - rateBps) <= 25
+            ? [offer.termMonths]
+            : [],
+        ),
       ),
     ];
     const term =
       terms.length === 1
         ? terms[0]
         : findHistoricalTerm(historicalOffers, bankId, next.currency, rateBps, next.startedAt, next.rollover);
-    if (term == null) return next;
+    if (term === null || term === undefined) {
+      return next;
+    }
 
     const filled = { ...next, termMonths: String(term), termAuto: true };
     const warnings =
@@ -240,7 +259,11 @@ function fillTerms(certs: PreviewCert[], bankId: string, offers: TermOffer[], re
   });
 }
 
-function applyBankStartDates(certs: PreviewCert[], rule?: ImportStartDateRule | null, holidays?: ReadonlySet<string>) {
+function applyBankStartDates(
+  certs: Array<PreviewCert>,
+  rule?: ImportStartDateRule | null,
+  holidays?: ReadonlySet<string>,
+) {
   return certs.map((cert) =>
     cert.startDateEdited
       ? cert
@@ -262,7 +285,8 @@ function isValidCert(cert: PreviewCert) {
     term >= 1 &&
     term <= 600 &&
     cert.name.trim().length <= 120 &&
-    startedAt != null &&
+    startedAt !== null &&
+    startedAt !== undefined &&
     !Number.isNaN(startedAt.getTime())
   );
 }
@@ -277,7 +301,7 @@ function RouteComponent() {
   const holidaysQuery = useQuery(orpc.bankHolidays.list.queryOptions());
   const [file, setFile] = useState<File | null>(null);
   const [parsed, setParsed] = useState<ParsedStatement | null>(null);
-  const [preview, setPreview] = useState<PreviewCert[]>([]);
+  const [preview, setPreview] = useState<Array<PreviewCert>>([]);
   const [bankId, setBankId] = useState("");
   const [currency, setCurrency] = useState<StatementCurrency>("EGP");
   const [isParsing, setIsParsing] = useState(false);
@@ -305,7 +329,7 @@ function RouteComponent() {
         queryClient.invalidateQueries({ queryKey: orpc.activity.key() }),
       ]);
       setConfirmOpen(false);
-      navigate({ to: "/certificates" });
+      void navigate({ to: "/certificates" });
     },
     onError: (mutationError) => toast.error(mutationError instanceof Error ? mutationError.message : m.import_failed()),
   });
@@ -329,8 +353,10 @@ function RouteComponent() {
     ...cert,
     payoutDateRule: cert.bankId ? (bankById.get(cert.bankId)?.payoutDateRule ?? null) : null,
   }));
-  const scheduledForMatch: UpcomingPayout[] = (() => {
-    if (!parsed || payoutCandidates.length === 0 || payoutCerts.length === 0) return [];
+  const scheduledForMatch: Array<UpcomingPayout> = (() => {
+    if (!parsed || payoutCandidates.length === 0 || payoutCerts.length === 0) {
+      return [];
+    }
     const keys = payoutCandidates.map((candidate) => candidate.date).sort();
     const from = addDays(new Date(`${keys[0]}T00:00:00`), -30);
     const to = addDays(new Date(`${keys.at(-1)}T00:00:00`), 31);
@@ -342,16 +368,15 @@ function RouteComponent() {
     const creditPiastres = egpToPiastres(candidate.amount);
     const matches = scheduledForMatch
       .filter((payout) => payout.id && payout.kind === candidate.kind && payout.currency === currency)
-      .map((payout) => {
+      .flatMap((payout) => {
         const dateDiff = Math.abs(payout.date.getTime() - candidateDate.getTime()) / 86_400_000;
         const amountDiff = Math.abs(payout.amountPiastres - creditPiastres);
-        return { payout, dateDiff, amountDiff, score: dateDiff * 1_000_000 + amountDiff };
+        const match = { payout, dateDiff, amountDiff, score: dateDiff * 1_000_000 + amountDiff };
+        return match.dateDiff <= 15 &&
+          (candidate.kind === "maturity" || match.amountDiff <= Math.max(50_000, creditPiastres * 0.05))
+          ? [match]
+          : [];
       })
-      .filter(
-        (match) =>
-          match.dateDiff <= 15 &&
-          (candidate.kind === "maturity" || match.amountDiff <= Math.max(50_000, creditPiastres * 0.05)),
-      )
       .sort((left, right) => left.score - right.score)[0];
     const matchedCert = matches?.payout.id ? existingCerts.find((cert) => cert.id === matches.payout.id) : null;
     const actualPiastres =
@@ -365,23 +390,37 @@ function RouteComponent() {
 
   const recordSelectedPayouts = () => {
     recordPayouts.mutate(
-      selectedCandidates.map((row) => ({
-        certId: row.match!.payout.id!,
-        dueOn: localDateKey(row.match!.payout.date),
-        kind: row.candidate.kind,
-        amountPiastres: row.actualPiastres,
-        receivedOn: row.candidate.date,
-      })),
+      selectedCandidates.flatMap((row) => {
+        const match = row.match;
+        if (!match?.payout.id) {
+          return [];
+        }
+        return [
+          {
+            certId: match.payout.id,
+            dueOn: localDateKey(match.payout.date),
+            kind: row.candidate.kind,
+            amountPiastres: row.actualPiastres,
+            receivedOn: row.candidate.date,
+          },
+        ];
+      }),
     );
   };
 
   const updatePreview = (index: number, patch: Partial<PreviewCert>) => {
     setPreview((current) =>
       current.map((cert, certIndex) => {
-        if (certIndex !== index) return cert;
+        if (certIndex !== index) {
+          return cert;
+        }
         const next = { ...cert, ...patch };
-        if (patch.startedAt !== undefined) next.startDateEdited = true;
-        if (patch.termMonths !== undefined) next.termAuto = false;
+        if (patch.startedAt !== undefined) {
+          next.startDateEdited = true;
+        }
+        if (patch.termMonths !== undefined) {
+          next.termAuto = false;
+        }
         if (patch.ratePercent !== undefined && next.termAuto) {
           next.termMonths = "";
           next.termAuto = false;
@@ -402,20 +441,28 @@ function RouteComponent() {
   };
 
   const handleFile = async (nextFile: File | undefined) => {
-    if (!nextFile) return;
+    if (!nextFile) {
+      return;
+    }
     const fileName = nextFile.name.toLowerCase();
     if (!fileName.endsWith(".pdf") && !fileName.endsWith(".csv")) {
-      if (import.meta.env.DEV) console.warn("[import] unsupported file", { name: nextFile.name, type: nextFile.type });
+      if (import.meta.env.DEV) {
+        console.warn("[import] unsupported file", { name: nextFile.name, type: nextFile.type });
+      }
       toast.error(m.import_upload_pdf());
       return;
     }
     if (nextFile.size === 0) {
-      if (import.meta.env.DEV) console.warn("[import] empty file", { name: nextFile.name });
+      if (import.meta.env.DEV) {
+        console.warn("[import] empty file", { name: nextFile.name });
+      }
       toast.error(m.import_empty_file());
       return;
     }
     if (nextFile.size > MAX_PDF_BYTES) {
-      if (import.meta.env.DEV) console.warn("[import] file too large", { name: nextFile.name, size: nextFile.size });
+      if (import.meta.env.DEV) {
+        console.warn("[import] file too large", { name: nextFile.name, size: nextFile.size });
+      }
       toast.error(m.import_too_large({ mb: MAX_PDF_MB }));
       return;
     }
@@ -461,9 +508,9 @@ function RouteComponent() {
           startedAt,
           statementStartedAt: cert.startedAt,
           startDateEdited: false,
-          rollover: cert.row.credit != null,
-          ratePercent: cert.rateBps == null ? "" : String(cert.rateBps / 100),
-          termMonths: cert.termMonths == null ? "" : String(cert.termMonths),
+          rollover: cert.row.credit !== null && cert.row.credit !== undefined,
+          ratePercent: cert.rateBps === null || cert.rateBps === undefined ? "" : String(cert.rateBps / 100),
+          termMonths: cert.termMonths === null || cert.termMonths === undefined ? "" : String(cert.termMonths),
           payout: cert.payout ?? "monthly",
           renewable: true,
           termAuto: false,
@@ -481,7 +528,9 @@ function RouteComponent() {
         });
       }
     } catch (parseError) {
-      if (import.meta.env.DEV) console.error("[import] parse failed", parseError);
+      if (import.meta.env.DEV) {
+        console.error("[import] parse failed", parseError);
+      }
       const message = locale === "ar" || !(parseError instanceof Error) ? m.import_read_failed() : parseError.message;
       setError(message);
       toast.error(message);
@@ -569,7 +618,7 @@ function RouteComponent() {
                     disabled={isParsing}
                     aria-label={m.import_file()}
                     onChange={(event) => {
-                      handleFile(event.target.files?.[0]);
+                      void handleFile(event.target.files?.[0]);
                       event.target.value = "";
                     }}
                   />
@@ -628,7 +677,7 @@ function RouteComponent() {
                   <ComboboxContent>
                     <ComboboxEmpty>{m.import_no_banks()}</ComboboxEmpty>
                     <ComboboxList>
-                      {(bank) => (
+                      {(bank: (typeof banks)[number]) => (
                         <ComboboxItem key={bank.id} value={bank}>
                           {bankDisplayName(bank, locale)}
                         </ComboboxItem>
@@ -648,7 +697,9 @@ function RouteComponent() {
                 items={[...statementCurrencies]}
                 value={currency}
                 onValueChange={(value) => {
-                  if (!value) return;
+                  if (!value) {
+                    return;
+                  }
                   setCurrency(value);
                   setPreview((current) =>
                     fillTerms(
@@ -664,7 +715,7 @@ function RouteComponent() {
                 <ComboboxContent>
                   <ComboboxEmpty>{m.import_no_currencies()}</ComboboxEmpty>
                   <ComboboxList>
-                    {(item) => (
+                    {(item: StatementCurrency) => (
                       <ComboboxItem key={item} value={item}>
                         {item}
                       </ComboboxItem>
@@ -892,8 +943,11 @@ function RouteComponent() {
                         onCheckedChange={(checked) =>
                           setExcludedCandidates((current) => {
                             const next = new Set(current);
-                            if (checked === true) next.delete(index);
-                            else next.add(index);
+                            if (checked === true) {
+                              next.delete(index);
+                            } else {
+                              next.add(index);
+                            }
                             return next;
                           })
                         }
@@ -944,7 +998,9 @@ function RouteComponent() {
       <AlertDialog
         open={confirmOpen}
         onOpenChange={(open) => {
-          if (!open && createMany.isPending) return;
+          if (!open && createMany.isPending) {
+            return;
+          }
           setConfirmOpen(open);
         }}
       >

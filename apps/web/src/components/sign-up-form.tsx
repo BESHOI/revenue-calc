@@ -5,7 +5,7 @@ import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import * as z from "zod";
+import { z } from "zod";
 
 import { authClient } from "@/lib/auth-client";
 import { m } from "@/paraglide/messages";
@@ -36,8 +36,8 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
       if (mode === "magic") {
         const derived = value.email
           .split("@")[0]
-          .replace(/[._-]+/g, " ")
-          .replace(/\b\w/g, (c) => c.toUpperCase())
+          .replaceAll(/[._-]+/g, " ")
+          .replaceAll(/\b\w/g, (c) => c.toUpperCase())
           .trim();
         const nameToSend = value.name?.trim() || derived;
         const { error } = await authClient.signIn.magicLink({
@@ -45,14 +45,17 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           name: nameToSend,
           callbackURL: "/dashboard",
         });
-        if (error) toast.error(error.message || m.auth_failed_send());
-        else toast.success(m.auth_check_email());
+        if (error) {
+          toast.error(error.message || m.auth_failed_send());
+        } else {
+          toast.success(m.auth_check_email());
+        }
       } else {
         await authClient.signUp.email(
-          { email: value.email, password: value.password!, name: value.name },
+          { email: value.email, password: value.password, name: value.name },
           {
             onSuccess: () => {
-              navigate({ to: "/dashboard" });
+              void navigate({ to: "/dashboard" });
               toast.success(m.auth_sign_up_success());
             },
             onError: (error) => {
@@ -64,7 +67,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
     },
   });
 
-  if (isPending) return <Loader />;
+  if (isPending) {
+    return <Loader />;
+  }
 
   return (
     <div className="mx-auto mt-10 w-full max-w-md">
@@ -74,7 +79,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          form.handleSubmit();
+          void form.handleSubmit();
         }}
       >
         <FieldGroup>

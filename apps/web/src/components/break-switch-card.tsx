@@ -30,31 +30,55 @@ import { m } from "@/paraglide/messages";
 import { getLocale, getTextDirection } from "@/paraglide/runtime";
 
 function confidenceLabel(evaluation: SwitchEvaluation) {
-  if (!evaluation.policy) return null;
-  if (evaluation.policy.confidence === "quote") return m.switch_confidence_quote();
-  if (evaluation.policy.confidence === "published") return m.switch_confidence_published();
+  if (!evaluation.policy) {
+    return null;
+  }
+  if (evaluation.policy.confidence === "quote") {
+    return m.switch_confidence_quote();
+  }
+  if (evaluation.policy.confidence === "published") {
+    return m.switch_confidence_published();
+  }
   return m.switch_confidence_estimate();
 }
 
 function statusLabel(evaluation: SwitchEvaluation) {
-  if (evaluation.status === "switch") return m.switch_status_switch();
-  if (evaluation.status === "locked") return m.switch_status_locked();
-  if (evaluation.status === "needs_quote") return m.switch_status_needs_quote();
-  if (evaluation.status === "no_offer") return m.switch_status_no_offer();
-  if (evaluation.status === "matured") return m.certs_status_matured();
-  if (evaluation.qualified && !evaluation.recommended) return m.switch_status_confirm();
+  if (evaluation.status === "switch") {
+    return m.switch_status_switch();
+  }
+  if (evaluation.status === "locked") {
+    return m.switch_status_locked();
+  }
+  if (evaluation.status === "needs_quote") {
+    return m.switch_status_needs_quote();
+  }
+  if (evaluation.status === "no_offer") {
+    return m.switch_status_no_offer();
+  }
+  if (evaluation.status === "matured") {
+    return m.certs_status_matured();
+  }
+  if (evaluation.qualified && !evaluation.recommended) {
+    return m.switch_status_confirm();
+  }
   return m.switch_status_keep();
 }
 
 function statusVariant(evaluation: SwitchEvaluation) {
-  if (evaluation.status === "switch") return "default" as const;
-  if (evaluation.status === "keep" && evaluation.qualified) return "secondary" as const;
+  if (evaluation.status === "switch") {
+    return "default" as const;
+  }
+  if (evaluation.status === "keep" && evaluation.qualified) {
+    return "secondary" as const;
+  }
   return "outline" as const;
 }
 
 export function SwitchTagBadge({ evaluation }: { evaluation: SwitchEvaluation }) {
   const tag = getSwitchTag(evaluation);
-  if (!tag) return null;
+  if (!tag) {
+    return null;
+  }
 
   if (tag === "switch") {
     return (
@@ -95,9 +119,11 @@ export function SwitchTagBadge({ evaluation }: { evaluation: SwitchEvaluation })
 export function SwitchBreakdown({
   evaluation,
   bankLabel,
+  now,
 }: {
   evaluation: SwitchEvaluation;
   bankLabel: (bankId: string) => string;
+  now: Date;
 }) {
   const locale = getLocale();
   const { cert, policy, offer } = evaluation;
@@ -105,7 +131,7 @@ export function SwitchBreakdown({
   const money = (value: number) => formatMoney(value, cert.currency, 2, locale);
   const currentRateBps = rateAt(
     { rateBps: cert.rateBps, startedAt: new Date(cert.startedAt), rateChanges: cert.rateChanges },
-    new Date(),
+    now,
   );
 
   return (
@@ -145,7 +171,7 @@ export function SwitchBreakdown({
 
       {evaluation.status === "no_offer" && <p className="text-muted-foreground text-xs">{m.switch_no_offer_desc()}</p>}
 
-      {evaluation.cashBack != null && (
+      {evaluation.cashBack !== null && evaluation.cashBack !== undefined && (
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
           <div>
             <div className="text-muted-foreground">{m.switch_cash_back()}</div>
@@ -158,21 +184,25 @@ export function SwitchBreakdown({
           <div>
             <div className="text-muted-foreground">{m.switch_break_even()}</div>
             <div className="font-semibold tabular-nums">
-              {evaluation.breakEvenRateBps != null ? formatPercentBps(evaluation.breakEvenRateBps, locale) : "—"}
+              {evaluation.breakEvenRateBps !== null && evaluation.breakEvenRateBps !== undefined
+                ? formatPercentBps(evaluation.breakEvenRateBps, locale)
+                : "—"}
             </div>
           </div>
           <div>
             <div className="text-muted-foreground">{m.switch_gain()}</div>
             <div
               className={`font-semibold tabular-nums ${
-                evaluation.gain != null && evaluation.gain > 0
+                evaluation.gain !== null && evaluation.gain !== undefined && evaluation.gain > 0
                   ? "text-emerald-600 dark:text-emerald-400"
-                  : evaluation.gain != null && evaluation.gain < 0
+                  : evaluation.gain !== null && evaluation.gain !== undefined && evaluation.gain < 0
                     ? "text-destructive"
                     : ""
               }`}
             >
-              {evaluation.gain != null ? `${evaluation.gain > 0 ? "+" : ""}${money(evaluation.gain)}` : "—"}
+              {evaluation.gain !== null && evaluation.gain !== undefined
+                ? `${evaluation.gain > 0 ? "+" : ""}${money(evaluation.gain)}`
+                : "—"}
             </div>
           </div>
         </div>
@@ -188,26 +218,32 @@ export function SwitchBreakdown({
             {formatOfferRate(offer, locale)}
           </span>
           <span>{formatRateType(offer.rateType)}</span>
-          {evaluation.newRateBps != null && evaluation.newRateBps !== offer.rateBps && (
-            <span className="tabular-nums" dir="ltr">
-              ({formatPercentBps(evaluation.newRateBps, locale)} {m.switch_over_horizon()})
-            </span>
-          )}
+          {evaluation.newRateBps !== null &&
+            evaluation.newRateBps !== undefined &&
+            evaluation.newRateBps !== offer.rateBps && (
+              <span className="tabular-nums" dir="ltr">
+                ({formatPercentBps(evaluation.newRateBps, locale)} {m.switch_over_horizon()})
+              </span>
+            )}
         </div>
       )}
 
-      {evaluation.keepValue != null && evaluation.switchValue != null && (
-        <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-xs">
-          <span>
-            {m.switch_keep_value()}: <span className="text-foreground tabular-nums">{money(evaluation.keepValue)}</span>
-          </span>
-          <span>
-            {m.switch_switch_value()}:{" "}
-            <span className="text-foreground tabular-nums">{money(evaluation.switchValue)}</span>
-          </span>
-          {policy && <span>{m.switch_rule_source({ source: policy.source })}</span>}
-        </div>
-      )}
+      {evaluation.keepValue !== null &&
+        evaluation.keepValue !== undefined &&
+        evaluation.switchValue !== null &&
+        evaluation.switchValue !== undefined && (
+          <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-xs">
+            <span>
+              {m.switch_keep_value()}:{" "}
+              <span className="text-foreground tabular-nums">{money(evaluation.keepValue)}</span>
+            </span>
+            <span>
+              {m.switch_switch_value()}:{" "}
+              <span className="text-foreground tabular-nums">{money(evaluation.switchValue)}</span>
+            </span>
+            {policy && <span>{m.switch_rule_source({ source: policy.source })}</span>}
+          </div>
+        )}
 
       {evaluation.qualified && !evaluation.recommended && (
         <p className="text-[11px] text-amber-600 dark:text-amber-400">{m.switch_verify_quote_note()}</p>
@@ -223,16 +259,18 @@ export function SwitchBreakdown({
 function SwitchOpportunityRow({
   evaluation,
   bankLabel,
+  now,
 }: {
   evaluation: SwitchEvaluation;
   bankLabel: (bankId: string) => string;
+  now: Date;
 }) {
   const locale = getLocale();
   const { cert, offer } = evaluation;
   const money = (value: number) => formatMoney(value, cert.currency, 0, locale);
   const currentRateBps = rateAt(
     { rateBps: cert.rateBps, startedAt: new Date(cert.startedAt), rateChanges: cert.rateChanges },
-    new Date(),
+    now,
   );
 
   return (
@@ -262,14 +300,16 @@ function SwitchOpportunityRow({
           <div className="text-muted-foreground text-[11px]">{m.switch_gain()}</div>
           <div
             className={`text-lg font-semibold tabular-nums ${
-              evaluation.gain != null && evaluation.gain > 0
+              evaluation.gain !== null && evaluation.gain !== undefined && evaluation.gain > 0
                 ? "text-emerald-600 dark:text-emerald-400"
-                : evaluation.gain != null && evaluation.gain < 0
+                : evaluation.gain !== null && evaluation.gain !== undefined && evaluation.gain < 0
                   ? "text-destructive"
                   : ""
             }`}
           >
-            {evaluation.gain != null ? `${evaluation.gain > 0 ? "+" : ""}${money(evaluation.gain)}` : "—"}
+            {evaluation.gain !== null && evaluation.gain !== undefined
+              ? `${evaluation.gain > 0 ? "+" : ""}${money(evaluation.gain)}`
+              : "—"}
           </div>
         </div>
 
@@ -277,13 +317,15 @@ function SwitchOpportunityRow({
           <div>
             <div className="text-muted-foreground">{m.switch_break_even()}</div>
             <div className="font-semibold tabular-nums">
-              {evaluation.breakEvenRateBps != null ? formatPercentBps(evaluation.breakEvenRateBps, locale) : "—"}
+              {evaluation.breakEvenRateBps !== null && evaluation.breakEvenRateBps !== undefined
+                ? formatPercentBps(evaluation.breakEvenRateBps, locale)
+                : "—"}
             </div>
           </div>
           <div>
             <div className="text-muted-foreground">{m.switch_cash_back()}</div>
             <div className="font-semibold tabular-nums">
-              {evaluation.cashBack != null ? money(evaluation.cashBack) : "—"}
+              {evaluation.cashBack !== null && evaluation.cashBack !== undefined ? money(evaluation.cashBack) : "—"}
             </div>
           </div>
         </div>
@@ -328,10 +370,10 @@ export function SwitchOpportunitiesCard({
   pending,
   now,
 }: {
-  certs: BreakSwitchCert[];
-  allRates: BreakSwitchOffer[];
-  currentOffers: BreakSwitchOffer[];
-  policies: RedemptionPolicyRecord[];
+  certs: Array<BreakSwitchCert>;
+  allRates: Array<BreakSwitchOffer>;
+  currentOffers: Array<BreakSwitchOffer>;
+  policies: Array<RedemptionPolicyRecord>;
   savedBankIds: Set<string>;
   bankLabel: (bankId: string) => string;
   pending: boolean;
@@ -384,7 +426,7 @@ export function SwitchOpportunitiesCard({
             <CarouselContent className="items-start px-1 py-1">
               {evaluations.map((evaluation) => (
                 <CarouselItem key={evaluation.cert.id} className="sm:basis-1/2 lg:basis-1/3">
-                  <SwitchOpportunityRow evaluation={evaluation} bankLabel={bankLabel} />
+                  <SwitchOpportunityRow evaluation={evaluation} bankLabel={bankLabel} now={now} />
                 </CarouselItem>
               ))}
             </CarouselContent>

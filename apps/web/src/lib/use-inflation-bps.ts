@@ -1,8 +1,10 @@
 import { useMarketOverview } from "@/hooks/use-market-overview";
 
 function parsePercent(value: string | null | undefined) {
-  if (!value) return null;
-  const percent = Number.parseFloat(value.replace(/[^\d.-]/g, ""));
+  if (!value) {
+    return null;
+  }
+  const percent = Number.parseFloat(value.replaceAll(/[^\d.-]/g, ""));
   return Number.isFinite(percent) ? Math.round(percent * 100) : null;
 }
 

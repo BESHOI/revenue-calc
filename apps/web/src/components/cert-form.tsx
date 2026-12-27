@@ -37,7 +37,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertCircleIcon, CalendarIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import * as z from "zod";
+import { z } from "zod";
 
 import { bankDisplayName } from "@/lib/bank-names";
 import { formatIsoDate } from "@/lib/date";
@@ -50,7 +50,7 @@ import { getLocale, getTextDirection } from "@/paraglide/runtime";
 import { client, orpc } from "@/utils/orpc";
 
 const currencies = ["EGP", "USD", "EUR", "GBP", "AED", "SAR", "QAR"] as const;
-const currencyItems: (typeof currencies)[number][] = [...currencies];
+const currencyItems: Array<(typeof currencies)[number]> = [...currencies];
 const payoutValues = ["monthly", "quarterly", "semiannually", "annually", "at_maturity", "daily"] as const;
 type Payout = (typeof payoutValues)[number];
 
@@ -120,7 +120,9 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
   const savedBankIds = new Set((myBanks.data ?? []).map((bank) => bank.id));
   const bankOptions = allBanks.filter((bank) => savedBankIds.has(bank.id) || bank.id === cert?.bankId);
   const offerBankIds = new Set(savedBankIds);
-  if (cert?.bankId) offerBankIds.add(cert.bankId);
+  if (cert?.bankId) {
+    offerBankIds.add(cert.bankId);
+  }
   const currentOffer: OfferOption | null = cert
     ? {
         id: "current",
@@ -132,7 +134,7 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
         payout: cert.payout,
       }
     : null;
-  const offerOptions: OfferOption[] = [
+  const offerOptions: Array<OfferOption> = [
     ...(currentOffer ? [currentOffer] : []),
     ...(rates.data ?? [])
       .filter((rate) => offerBankIds.has(rate.bankId))
@@ -196,7 +198,9 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
       onSubmit: certFormSchema,
     },
     onSubmit: ({ value }) => {
-      if (value.amount === undefined || value.ratePercent === undefined) return;
+      if (value.amount === undefined || value.ratePercent === undefined) {
+        return;
+      }
 
       saveCert.mutate({
         name: value.name.trim() || undefined,
@@ -238,7 +242,9 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
 
   const clearSelectedRate = () => form.setFieldValue("rateId", "");
   const updateGeneratedName = (bankId: string, termMonths: number, startedAt: string) => {
-    if (nameEdited || !Number.isFinite(termMonths) || termMonths < 1 || !startedAt) return;
+    if (nameEdited || !Number.isFinite(termMonths) || termMonths < 1 || !startedAt) {
+      return;
+    }
 
     form.setFieldValue("name", generateName(bankId, termMonths, startedAt));
   };
@@ -249,7 +255,7 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
       onSubmit={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        form.handleSubmit();
+        void form.handleSubmit();
       }}
     >
       <FieldGroup>
@@ -264,7 +270,9 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
                   value={offerOptions.find((rate) => rate.id === field.state.value) ?? null}
                   onValueChange={(rate) => {
                     field.handleChange(rate?.id ?? "");
-                    if (!rate) return;
+                    if (!rate) {
+                      return;
+                    }
 
                     form.setFieldValue("bankId", rate.bankId);
                     form.setFieldValue("currency", rate.currency);
@@ -286,7 +294,7 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
                   <ComboboxContent>
                     <ComboboxEmpty>{m.cert_form_no_offers()}</ComboboxEmpty>
                     <ComboboxList>
-                      {(rate) => (
+                      {(rate: OfferOption) => (
                         <ComboboxItem key={rate.id} value={rate}>
                           {rateLabel(rate)}
                         </ComboboxItem>
@@ -335,7 +343,7 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
                         <ComboboxContent>
                           <ComboboxEmpty>{m.cert_form_no_saved_banks()}</ComboboxEmpty>
                           <ComboboxList>
-                            {(bank) => (
+                            {(bank: (typeof bankOptions)[number]) => (
                               <ComboboxItem key={bank.id} value={bank}>
                                 {bankDisplayName(bank, locale)}
                               </ComboboxItem>
@@ -422,7 +430,9 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
                     items={currencyItems}
                     value={field.state.value}
                     onValueChange={(value) => {
-                      if (!value) return;
+                      if (!value) {
+                        return;
+                      }
                       field.handleChange(value);
                       clearSelectedRate();
                     }}
@@ -436,7 +446,7 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
                     <ComboboxContent>
                       <ComboboxEmpty>{m.cert_form_no_currencies()}</ComboboxEmpty>
                       <ComboboxList>
-                        {(currency) => (
+                        {(currency: (typeof currencies)[number]) => (
                           <ComboboxItem key={currency} value={currency}>
                             {currency}
                           </ComboboxItem>
@@ -483,7 +493,9 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
                         locale={locale === "ar" ? arEG : enGB}
                         dir={dir}
                         onSelect={(date) => {
-                          if (!date) return;
+                          if (!date) {
+                            return;
+                          }
                           const value = formatDateValue(date);
                           field.handleChange(value);
                           updateGeneratedName(form.getFieldValue("bankId"), form.getFieldValue("termMonths"), value);
@@ -541,7 +553,9 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
                     items={payoutOptions}
                     value={field.state.value}
                     onValueChange={(value) => {
-                      if (!value) return;
+                      if (!value) {
+                        return;
+                      }
                       field.handleChange(value);
                     }}
                   >
@@ -666,7 +680,9 @@ export function CertForm({ cert, onDone, embedded = false }: CertFormProps) {
     </form>
   );
 
-  if (embedded) return formContent;
+  if (embedded) {
+    return formContent;
+  }
 
   return (
     <Card>

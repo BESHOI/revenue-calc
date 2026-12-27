@@ -126,7 +126,9 @@ function RouteComponent() {
     onError: (error) => toast.error(error instanceof Error ? error.message : m.certs_delete_failed()),
   });
 
-  if (certQuery.isPending) return <CertificateDetailSkeleton />;
+  if (certQuery.isPending) {
+    return <CertificateDetailSkeleton />;
+  }
 
   const cert = certQuery.data;
   if (!cert) {
@@ -176,7 +178,7 @@ function RouteComponent() {
   const evaluation = evaluateCertSwitch(cert, allRates, offerPool, policies, now);
   const matured = cert.matureAt.getTime() <= now.getTime();
   const savedQuote =
-    cert.redemptionRateBps != null
+    cert.redemptionRateBps !== null && cert.redemptionRateBps !== undefined
       ? `${formatPercentBps(cert.redemptionRateBps, locale)}${
           cert.redemptionQuotedAt ? ` · ${formatDate(cert.redemptionQuotedAt, locale)}` : ""
         }`
@@ -328,7 +330,9 @@ function RouteComponent() {
       <Dialog
         open={editOpen}
         onOpenChange={(open) => {
-          if (!open) setEditOpen(false);
+          if (!open) {
+            setEditOpen(false);
+          }
         }}
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -343,7 +347,9 @@ function RouteComponent() {
       <AlertDialog
         open={deleteOpen}
         onOpenChange={(open) => {
-          if (!open && deleteCert.isPending) return;
+          if (!open && deleteCert.isPending) {
+            return;
+          }
           setDeleteOpen(open);
         }}
       >

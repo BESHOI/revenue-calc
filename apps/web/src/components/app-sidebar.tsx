@@ -162,28 +162,28 @@ function NavUser({ user }: { user: SessionUser }) {
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => navigate({ to: "/feedback" })}>
+              <DropdownMenuItem onClick={() => void navigate({ to: "/feedback" })}>
                 <MessageSquareIcon />
                 {m.nav_feedback()}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate({ to: "/legal" })}>
+              <DropdownMenuItem onClick={() => void navigate({ to: "/legal" })}>
                 <ShieldCheckIcon />
                 {m.nav_legal()}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => navigate({ to: "/settings" })}>
+              <DropdownMenuItem onClick={() => void navigate({ to: "/settings" })}>
                 <SettingsIcon />
                 {m.common_settings()}
               </DropdownMenuItem>
               <DropdownMenuItem
                 variant="destructive"
                 onClick={() => {
-                  authClient.signOut({
+                  void authClient.signOut({
                     fetchOptions: {
                       onSuccess: () => {
-                        navigate({ to: "/" });
+                        void navigate({ to: "/" });
                       },
                     },
                   });

@@ -27,7 +27,7 @@ export type BreakSwitchCert = {
   matureAt: DateInput;
   termMonths: number;
   payout?: CertPayout | null;
-  rateChanges?: RateChange[];
+  rateChanges?: Array<RateChange>;
   redemptionRateBps?: number | null;
   redemptionQuotedAt?: DateInput | null;
 };
@@ -63,7 +63,7 @@ export type RedemptionTier = {
 export type RedemptionPolicy = {
   method: RedemptionMethod;
   lockMonths: number;
-  tiers: RedemptionTier[];
+  tiers: Array<RedemptionTier>;
   fixedRateBps?: number;
   confidence: PolicyConfidence;
   source: string;
@@ -81,7 +81,7 @@ export type RedemptionPolicyRecord = {
   effectiveTo: DateInput | null;
   lockMonths: number;
   method: RedemptionMethod;
-  tiers: RedemptionTier[];
+  tiers: Array<RedemptionTier>;
   fixedRateBps: number | null;
   confidence: Exclude<PolicyConfidence, "quote">;
   source: string;
@@ -154,7 +154,9 @@ export function fullMonthsBetween(from: DateInput, to: DateInput) {
   const start = parseDateKey(dateKey(from));
   const end = parseDateKey(dateKey(to));
   let months = (end.year - start.year) * 12 + (end.month - start.month);
-  if (end.day < start.day) months -= 1;
+  if (end.day < start.day) {
+    months -= 1;
+  }
   return Math.max(0, months);
 }
 
@@ -171,24 +173,34 @@ function recalcPolicy(lockMonths: number, rateBps: number, confidence: PolicyCon
 
 function parseHistoricalPeriod(offer: BreakSwitchOffer) {
   const match = offer.notes?.match(HISTORICAL_PERIOD_RE);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const from = match[1] ?? match[3];
-  if (!from) return null;
+  if (!from) {
+    return null;
+  }
   return { from, to: match[2] ?? null };
 }
 
 function candidateScore(offer: BreakSwitchOffer, cert: BreakSwitchCert, startKey: string) {
-  if (cert.payout && offer.payout && offer.payout !== cert.payout) return null;
+  if (cert.payout && offer.payout && offer.payout !== cert.payout) {
+    return null;
+  }
 
   const historical = parseHistoricalPeriod(offer);
   const from = historical?.from ?? (offer.asOf ? dateKey(offer.asOf) : null);
-  if (from && startKey < from) return null;
-  if (historical?.to && startKey > historical.to) return null;
+  if (from && startKey < from) {
+    return null;
+  }
+  if (historical?.to && startKey > historical.to) {
+    return null;
+  }
 
   return (historical ? 0 : 10) + (cert.payout && offer.payout === cert.payout ? 0 : 2);
 }
 
-export function findOfferForCert(rates: BreakSwitchOffer[], cert: BreakSwitchCert) {
+export function findOfferForCert(rates: Array<BreakSwitchOffer>, cert: BreakSwitchCert) {
   const startKey = dateKey(cert.startedAt);
   let best: { offer: BreakSwitchOffer; score: number; from: string } | null = null;
 
@@ -203,7 +215,9 @@ export function findOfferForCert(rates: BreakSwitchOffer[], cert: BreakSwitchCer
     }
 
     const score = candidateScore(rate, cert, startKey);
-    if (score == null) continue;
+    if (score === null || score === undefined) {
+      continue;
+    }
     const from = parseHistoricalPeriod(rate)?.from ?? (rate.asOf ? dateKey(rate.asOf) : "");
 
     if (!best || score < best.score || (score === best.score && from > best.from)) {
@@ -228,39 +242,69 @@ function policyScore(
   offer: BreakSwitchOffer | null,
   startKey: string,
 ) {
-  if (policy.bankId !== cert.bankId) return null;
-  if (policy.currency && policy.currency !== cert.currency) return null;
-  if (policy.termMonths != null && policy.termMonths !== cert.termMonths) return null;
-  if (policy.payout && policy.payout !== cert.payout) return null;
-  if (policy.rateType && offer?.rateType !== policy.rateType) return null;
+  if (policy.bankId !== cert.bankId) {
+    return null;
+  }
+  if (policy.currency && policy.currency !== cert.currency) {
+    return null;
+  }
+  if (policy.termMonths !== null && policy.termMonths !== undefined && policy.termMonths !== cert.termMonths) {
+    return null;
+  }
+  if (policy.payout && policy.payout !== cert.payout) {
+    return null;
+  }
+  if (policy.rateType && offer?.rateType !== policy.rateType) {
+    return null;
+  }
 
-  if (policy.productPattern && !regexMatches(policy.productPattern, offer?.product ?? cert.name)) return null;
+  if (policy.productPattern && !regexMatches(policy.productPattern, offer?.product ?? cert.name)) {
+    return null;
+  }
 
   const start = dateKey(startKey);
-  if (policy.effectiveFrom && start < dateKey(policy.effectiveFrom)) return null;
-  if (policy.effectiveTo && start > dateKey(policy.effectiveTo)) return null;
+  if (policy.effectiveFrom && start < dateKey(policy.effectiveFrom)) {
+    return null;
+  }
+  if (policy.effectiveTo && start > dateKey(policy.effectiveTo)) {
+    return null;
+  }
 
   let score = 0;
-  if (policy.productPattern) score += 100;
-  if (policy.rateType) score += 20;
-  if (policy.termMonths != null) score += 10;
-  if (policy.payout) score += 10;
-  if (policy.currency) score += 10;
-  if (policy.effectiveFrom || policy.effectiveTo) score += 5;
+  if (policy.productPattern) {
+    score += 100;
+  }
+  if (policy.rateType) {
+    score += 20;
+  }
+  if (policy.termMonths !== null && policy.termMonths !== undefined) {
+    score += 10;
+  }
+  if (policy.payout) {
+    score += 10;
+  }
+  if (policy.currency) {
+    score += 10;
+  }
+  if (policy.effectiveFrom || policy.effectiveTo) {
+    score += 5;
+  }
   return score;
 }
 
 export function findRedemptionPolicy(
   cert: BreakSwitchCert,
   offer: BreakSwitchOffer | null,
-  policies: RedemptionPolicyRecord[],
+  policies: Array<RedemptionPolicyRecord>,
   startKey = dateKey(cert.startedAt),
 ) {
   let best: { policy: RedemptionPolicyRecord; score: number; asOf: string } | null = null;
 
   for (const policy of policies) {
     const score = policyScore(policy, cert, offer, startKey);
-    if (score == null) continue;
+    if (score === null || score === undefined) {
+      continue;
+    }
     const asOf = dateKey(policy.asOf);
 
     if (
@@ -290,21 +334,25 @@ function toRedemptionPolicy(policy: RedemptionPolicyRecord): RedemptionPolicy {
 export function resolveRedemptionPolicy(
   cert: BreakSwitchCert,
   offer: BreakSwitchOffer | null,
-  policies: RedemptionPolicyRecord[],
+  policies: Array<RedemptionPolicyRecord>,
   startKey = dateKey(cert.startedAt),
 ) {
   const base = findRedemptionPolicy(cert, offer, policies, startKey);
 
-  if (cert.redemptionRateBps != null) {
+  if (cert.redemptionRateBps !== null && cert.redemptionRateBps !== undefined) {
     return recalcPolicy(base?.lockMonths ?? 6, cert.redemptionRateBps, "quote", "Redemption quote");
   }
 
-  if (!base) return null;
-  if (base.method === "recalc_rate" && base.fixedRateBps == null) return null;
+  if (!base) {
+    return null;
+  }
+  if (base.method === "recalc_rate" && (base.fixedRateBps === null || base.fixedRateBps === undefined)) {
+    return null;
+  }
   return toRedemptionPolicy(base);
 }
 
-function tierForMonth(tiers: RedemptionTier[], month: number) {
+function tierForMonth(tiers: Array<RedemptionTier>, month: number) {
   return tiers.find((tier) => month >= tier.fromMonth && month < tier.toMonth) ?? tiers.at(-1) ?? null;
 }
 
@@ -326,7 +374,9 @@ function toMetricsCert(cert: BreakSwitchCert): CertMetricsInput {
 }
 
 function accruedForMonths(cert: BreakSwitchCert, months: number, fromMonths = 0) {
-  if (months <= 0) return 0;
+  if (months <= 0) {
+    return 0;
+  }
   const startKey = addMonthsKey(dateKey(cert.startedAt), fromMonths);
   const endKey = addMonthsKey(startKey, months);
   const metrics = toMetricsCert(cert);
@@ -412,18 +462,33 @@ function computeBreak(
 }
 
 function offerRateForMonth(offer: BreakSwitchOffer, month: number) {
-  if (offer.rateY1Bps != null && offer.rateY2Bps != null && offer.rateY3Bps != null) {
-    if (month < 12) return offer.rateY1Bps;
-    if (month < 24) return offer.rateY2Bps;
+  if (
+    offer.rateY1Bps !== null &&
+    offer.rateY1Bps !== undefined &&
+    offer.rateY2Bps !== null &&
+    offer.rateY2Bps !== undefined &&
+    offer.rateY3Bps !== null &&
+    offer.rateY3Bps !== undefined
+  ) {
+    if (month < 12) {
+      return offer.rateY1Bps;
+    }
+    if (month < 24) {
+      return offer.rateY2Bps;
+    }
     return offer.rateY3Bps;
   }
   return offer.rateBps;
 }
 
 function effectiveOfferRateBps(offer: BreakSwitchOffer, remainingMonths: number) {
-  if (remainingMonths <= 0) return offer.rateBps;
+  if (remainingMonths <= 0) {
+    return offer.rateBps;
+  }
   let total = 0;
-  for (let month = 0; month < remainingMonths; month += 1) total += offerRateForMonth(offer, month);
+  for (let month = 0; month < remainingMonths; month += 1) {
+    total += offerRateForMonth(offer, month);
+  }
   return Math.round(total / remainingMonths);
 }
 
@@ -470,18 +535,26 @@ function emptyEvaluation(
 }
 
 export function getSwitchTag(evaluation: SwitchEvaluation): SwitchTag | null {
-  if (evaluation.recommended) return "switch";
-  if (evaluation.qualified && evaluation.estimated) return "estimate";
-  if (evaluation.status === "locked") return "locked";
-  if (evaluation.status === "needs_quote") return "quote_needed";
+  if (evaluation.recommended) {
+    return "switch";
+  }
+  if (evaluation.qualified && evaluation.estimated) {
+    return "estimate";
+  }
+  if (evaluation.status === "locked") {
+    return "locked";
+  }
+  if (evaluation.status === "needs_quote") {
+    return "quote_needed";
+  }
   return null;
 }
 
 export function evaluateCertSwitch(
   cert: BreakSwitchCert,
-  allRates: BreakSwitchOffer[],
-  currentOffers: BreakSwitchOffer[],
-  policies: RedemptionPolicyRecord[],
+  allRates: Array<BreakSwitchOffer>,
+  currentOffers: Array<BreakSwitchOffer>,
+  policies: Array<RedemptionPolicyRecord>,
   asOf: DateInput = new Date(),
 ): SwitchEvaluation {
   const matchedOffer = findOfferForCert(allRates, cert);
@@ -523,7 +596,7 @@ export function evaluateCertSwitch(
   const candidates = currentOffers.filter(
     (offer) =>
       offer.currency === cert.currency &&
-      (offer.minAmount == null || offer.minAmount <= result.cashBack) &&
+      (offer.minAmount === null || offer.minAmount === undefined || offer.minAmount <= result.cashBack) &&
       offer.termMonths >= remainingMonths,
   );
   if (candidates.length === 0) {
@@ -539,7 +612,9 @@ export function evaluateCertSwitch(
       bestOffer = offer;
     }
   }
-  if (!bestOffer) return { ...enriched, status: "no_offer" };
+  if (!bestOffer) {
+    return { ...enriched, status: "no_offer" };
+  }
 
   const remainingYears = remainingMonths / 12;
   const breakEvenRateBps =
@@ -548,7 +623,11 @@ export function evaluateCertSwitch(
   const gain = bestSwitchValue - result.keepValue;
   const cushionBps = bestOffer.rateType === "variable" ? 100 : 50;
   const minGain = Math.max(500, cert.amount * 0.0025);
-  const qualified = breakEvenRateBps != null && gain >= minGain && newRateBps >= breakEvenRateBps + cushionBps;
+  const qualified =
+    breakEvenRateBps !== null &&
+    breakEvenRateBps !== undefined &&
+    gain >= minGain &&
+    newRateBps >= breakEvenRateBps + cushionBps;
   const recommended = qualified && policy.confidence !== "estimate";
 
   return {
@@ -571,12 +650,14 @@ export function impliedRedemptionRateBps(input: {
   startedAt: DateInput;
   asOf: DateInput;
   payout?: CertPayout | null;
-  rateChanges?: RateChange[];
+  rateChanges?: Array<RateChange>;
   redemptionAmount?: number | null;
   penalty?: number | null;
 }) {
   const months = fullMonthsBetween(input.startedAt, input.asOf);
-  if (months <= 0 || input.amount <= 0) return null;
+  if (months <= 0 || input.amount <= 0) {
+    return null;
+  }
 
   const years = months / 12;
   const startKey = dateKey(input.startedAt);
@@ -602,22 +683,28 @@ export function impliedRedemptionRateBps(input: {
           months,
         );
   const penalty =
-    input.penalty != null
+    input.penalty !== null && input.penalty !== undefined
       ? input.penalty
-      : input.redemptionAmount != null
+      : input.redemptionAmount !== null && input.redemptionAmount !== undefined
         ? input.amount - input.redemptionAmount
         : null;
-  if (penalty == null || !Number.isFinite(penalty)) return null;
+  if (penalty === null || penalty === undefined || !Number.isFinite(penalty)) {
+    return null;
+  }
 
   const retained = paid - penalty;
   const rateBps = Math.round((retained / input.amount / years) * 10_000);
-  if (!Number.isFinite(rateBps) || rateBps < 0 || rateBps > 10_000) return null;
+  if (!Number.isFinite(rateBps) || rateBps < 0 || rateBps > 10_000) {
+    return null;
+  }
   return rateBps;
 }
 
 export function quoteDerivationNote(cert: BreakSwitchCert, asOf: DateInput) {
   const months = fullMonthsBetween(cert.startedAt, asOf);
-  if (months <= 0) return null;
+  if (months <= 0) {
+    return null;
+  }
   return {
     months,
     paidInterest: cert.payout === "at_maturity" ? 0 : accruedForMonths(cert, months),

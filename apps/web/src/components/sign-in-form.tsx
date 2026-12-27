@@ -4,7 +4,7 @@ import { Input } from "@revenue-calc/ui/components/input";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import * as z from "zod";
+import { z } from "zod";
 
 import { authClient } from "@/lib/auth-client";
 import { m } from "@/paraglide/messages";
@@ -30,7 +30,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         },
         {
           onSuccess: () => {
-            navigate({
+            void navigate({
               to: "/dashboard",
             });
             toast.success(m.auth_sign_in_success());
@@ -61,7 +61,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          form.handleSubmit();
+          void form.handleSubmit();
         }}
       >
         <FieldGroup>

@@ -40,7 +40,7 @@ type OfferRate = {
 export function formatOfferRate(offer: OfferRate, locale = "en") {
   const tiers = [offer.rateY1Bps, offer.rateY2Bps, offer.rateY3Bps];
 
-  if (tiers.every((rate): rate is number => rate != null)) {
+  if (tiers.every((rate): rate is number => rate !== null && rate !== undefined)) {
     const formatter = rateFormatter(locale, 3);
     return tiers.map((rate) => `${formatter.format(rate / 100)}%`).join(" → ");
   }

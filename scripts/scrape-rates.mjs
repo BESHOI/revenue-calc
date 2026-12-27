@@ -8,14 +8,16 @@ const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
 
 const strip = (s) =>
   s
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
+    .replaceAll(/<!--[\s\S]*?-->/g, "")
+    .replaceAll(/<[^>]+>/g, " ")
+    .replaceAll("&amp;", "&")
+    .replaceAll(/\s+/g, " ")
     .trim();
 
 const res = await fetch(URL, { headers: { "User-Agent": UA, Accept: "text/html" } });
-if (!res.ok) throw new Error(`fetch ${res.status}`);
+if (!res.ok) {
+  throw new Error(`fetch ${res.status}`);
+}
 const html = await res.text();
 
 const asOf = html.match(/Figures as of (\d{4}-\d{2}-\d{2})/)?.[1] ?? new Date().toISOString().slice(0, 10);
@@ -25,12 +27,16 @@ const offers = [];
 
 for (const [, tr] of rows) {
   const tds = [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]);
-  if (tds.length < 5) continue;
+  if (tds.length < 5) {
+    continue;
+  }
   const [bankCell, rateCell, payoutCell, tenorCell, minCell, notesCell = ""] = tds;
   const parts = [...bankCell.matchAll(/<div class="([^"]+)"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => strip(m[2]));
   const bankName = parts[0] ?? "";
   const product = parts[1] ?? "";
-  if (!bankName || !product) continue;
+  if (!bankName || !product) {
+    continue;
+  }
 
   const rateText = strip(rateCell);
   const payout = strip(payoutCell).toLowerCase();
@@ -46,7 +52,7 @@ for (const [, tr] of rows) {
     : tenorText.match(/([\d.]+)\s*year/)
       ? Math.round(+tenorText.match(/([\d.]+)\s*year/)[1] * 12)
       : null;
-  const minAmount = minCell.match(/([\d,]+)/) ? +minText.replace(/[^\d]/g, "").slice(0, 10) || null : null;
+  const minAmount = minCell.match(/([\d,]+)/) ? +minText.replaceAll(/[^\d]/g, "").slice(0, 10) || null : null;
 
   const payoutMap = {
     monthly: "monthly",
@@ -70,7 +76,7 @@ for (const [, tr] of rows) {
           ? "variable"
           : "fixed",
     rateBps: years.length > 0 ? years[0][1] : firstRate ? Math.round(+firstRate * 100) : null,
-    ...(years.length > 0 ? Object.fromEntries(years.map(([y, bps]) => [`rateY${y}Bps`, bps])) : {}),
+    ...(years.length > 0 ? Object.fromEntries(years.map(([y, bps]) => [`rateY${y}Bps`, bps])) : null),
     minAmount,
     notes:
       [

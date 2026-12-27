@@ -74,7 +74,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import * as z from "zod";
+import { z } from "zod";
 
 import { SwitchTagBadge } from "@/components/break-switch-card";
 import { BulkRateChangeDialog } from "@/components/bulk-rate-change-dialog";
@@ -98,14 +98,13 @@ import { client, orpc } from "@/utils/orpc";
 const switchFilterValues = ["all", "switchable", "switch", "estimate", "locked", "quote_needed"] as const;
 type SwitchFilter = (typeof switchFilterValues)[number];
 
+const certSearchSchema = z.object({
+  switch: z.enum(switchFilterValues).optional().catch(undefined),
+});
+
 export const Route = createFileRoute("/_auth/certificates")({
   component: RouteComponent,
-  validateSearch: (search: Record<string, unknown>): { switch?: SwitchFilter } => {
-    const value = search.switch;
-    return typeof value === "string" && (switchFilterValues as readonly string[]).includes(value)
-      ? { switch: value as SwitchFilter }
-      : {};
-  },
+  validateSearch: certSearchSchema,
 });
 
 type Cert = NonNullable<Awaited<ReturnType<typeof client.certs.list>>>[number];
@@ -128,19 +127,25 @@ const exportReportSchema = z
 
 function parseIntegerFilter(value: string, min: number, max: number) {
   const number = Number(value);
-  if (!value.trim() || !Number.isFinite(number)) return undefined;
+  if (!value.trim() || !Number.isFinite(number)) {
+    return undefined;
+  }
   return Math.min(max, Math.max(min, Math.trunc(number)));
 }
 
 function parseRateFilter(value: string) {
   const number = Number(value);
-  if (!value.trim() || !Number.isFinite(number)) return undefined;
+  if (!value.trim() || !Number.isFinite(number)) {
+    return undefined;
+  }
   return Math.min(100, Math.max(0, number));
 }
 
 function parseDateInput(value: string) {
   const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return null;
+  if (!year || !month || !day) {
+    return null;
+  }
   const date = new Date(year, month - 1, day);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -194,7 +199,9 @@ function DateField({
             locale={locale === "ar" ? arEG : enGB}
             dir={dir}
             onSelect={(date) => {
-              if (!date) return;
+              if (!date) {
+                return;
+              }
               onChange(localDateKey(date));
               setOpen(false);
             }}
@@ -234,8 +241,8 @@ function RouteComponent() {
   const debouncedSearch = useDebouncedValue(search, 500);
   const appliedSearch = search.trim() ? debouncedSearch : "";
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedBanks, setSelectedBanks] = useState<Bank[]>([]);
-  const [currencies, setCurrencies] = useState<Currency[]>([]);
+  const [selectedBanks, setSelectedBanks] = useState<Array<Bank>>([]);
+  const [currencies, setCurrencies] = useState<Array<Currency>>([]);
   const [maturity, setMaturity] = useState<MaturityFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("active");
   const [renewable, setRenewable] = useState<RenewableFilter>("all");
@@ -294,7 +301,7 @@ function RouteComponent() {
   const [formVersion, setFormVersion] = useState(0);
   const [editingCert, setEditingCert] = useState<Cert | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Cert | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Array<string>>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [pdfPreview, setPdfPreview] = useState<string | null>(null);
@@ -376,9 +383,17 @@ function RouteComponent() {
   const certs = [...allCerts]
     .sort((a, b) => a.matureAt.getTime() - b.matureAt.getTime())
     .filter((cert) => {
-      if (switchFilter === "all") return true;
-      const tag = getSwitchTag(evaluations.get(cert.id)!);
-      if (switchFilter === "switchable") return tag === "switch" || tag === "estimate";
+      if (switchFilter === "all") {
+        return true;
+      }
+      const evaluation = evaluations.get(cert.id);
+      if (!evaluation) {
+        return false;
+      }
+      const tag = getSwitchTag(evaluation);
+      if (switchFilter === "switchable") {
+        return tag === "switch" || tag === "estimate";
+      }
       return tag === switchFilter;
     });
   const totalsByCurrency = new Map<string, number>();
@@ -414,7 +429,9 @@ function RouteComponent() {
       toast.success(m.certs_deleted());
       setDeleteTarget(null);
       setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
-      if (editingCert?.id === id) closeForm();
+      if (editingCert?.id === id) {
+        closeForm();
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orpc.certs.key() }),
         queryClient.invalidateQueries({ queryKey: orpc.activity.key() }),
@@ -424,11 +441,13 @@ function RouteComponent() {
   });
 
   const deleteMany = useMutation({
-    mutationFn: (ids: string[]) => client.certs.removeMany({ ids }),
+    mutationFn: (ids: Array<string>) => client.certs.removeMany({ ids }),
     onSuccess: async (result) => {
       toast.success(m.certs_bulk_deleted({ count: result.deleted }));
       setBulkDeleteOpen(false);
-      if (editingCert && selectedIds.includes(editingCert.id)) closeForm();
+      if (editingCert && selectedIds.includes(editingCert.id)) {
+        closeForm();
+      }
       setSelectedIds([]);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orpc.certs.key() }),
@@ -479,7 +498,9 @@ function RouteComponent() {
 
   const printPdfPreview = () => {
     const win = pdfFrameRef.current?.contentWindow;
-    if (!win || !pdfReady) return;
+    if (!win || !pdfReady) {
+      return;
+    }
     win.focus();
     win.print();
   };
@@ -525,7 +546,9 @@ function RouteComponent() {
       <Dialog
         open={formOpen}
         onOpenChange={(open) => {
-          if (!open) closeForm();
+          if (!open) {
+            closeForm();
+          }
         }}
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -547,7 +570,9 @@ function RouteComponent() {
       <Dialog
         open={exportOpen}
         onOpenChange={(open) => {
-          if (!open && exportReport.isPending) return;
+          if (!open && exportReport.isPending) {
+            return;
+          }
           setExportOpen(open);
         }}
       >
@@ -562,7 +587,7 @@ function RouteComponent() {
             onSubmit={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              exportForm.handleSubmit();
+              void exportForm.handleSubmit();
             }}
           >
             <FieldGroup className="grid gap-4 sm:grid-cols-2">
@@ -604,8 +629,10 @@ function RouteComponent() {
                   <Select
                     value={field.state.value}
                     onValueChange={(value) => {
-                      if (!value) return;
-                      field.handleChange(value as "csv" | "pdf" | "xlsx");
+                      if (!value) {
+                        return;
+                      }
+                      field.handleChange(value);
                     }}
                   >
                     <SelectTrigger id="export-format" className="w-full">
@@ -642,7 +669,7 @@ function RouteComponent() {
       </Dialog>
 
       <Dialog
-        open={pdfPreview != null}
+        open={pdfPreview !== null && pdfPreview !== undefined}
         onOpenChange={(open) => {
           if (!open) {
             setPdfPreview(null);
@@ -782,7 +809,7 @@ function RouteComponent() {
                     <ComboboxContent anchor={bankAnchor}>
                       <ComboboxEmpty>{m.certs_filter_no_banks()}</ComboboxEmpty>
                       <ComboboxList>
-                        {(bank) => (
+                        {(bank: Bank) => (
                           <ComboboxItem key={bank.id} value={bank}>
                             {bankDisplayName(bank, locale)}
                           </ComboboxItem>
@@ -815,7 +842,7 @@ function RouteComponent() {
                     <ComboboxContent anchor={currencyAnchor}>
                       <ComboboxEmpty>{m.certs_filter_no_currencies()}</ComboboxEmpty>
                       <ComboboxList>
-                        {(currency) => (
+                        {(currency: Currency) => (
                           <ComboboxItem key={currency} value={currency}>
                             {currency}
                           </ComboboxItem>
@@ -830,7 +857,9 @@ function RouteComponent() {
                     items={statusOptions}
                     value={status}
                     onValueChange={(value) => {
-                      if (!value) return;
+                      if (!value) {
+                        return;
+                      }
                       setStatus(value);
                       resetPage();
                     }}
@@ -855,7 +884,9 @@ function RouteComponent() {
                     items={switchOptions}
                     value={switchFilter}
                     onValueChange={(value) => {
-                      if (!value) return;
+                      if (!value) {
+                        return;
+                      }
                       setSwitchFilter(value);
                       resetPage();
                     }}
@@ -880,7 +911,9 @@ function RouteComponent() {
                     items={maturityOptions}
                     value={maturity}
                     onValueChange={(value) => {
-                      if (!value) return;
+                      if (!value) {
+                        return;
+                      }
                       setMaturity(value);
                       resetPage();
                     }}
@@ -905,7 +938,9 @@ function RouteComponent() {
                     items={renewableOptions}
                     value={renewable}
                     onValueChange={(value) => {
-                      if (!value) return;
+                      if (!value) {
+                        return;
+                      }
                       setRenewable(value);
                       resetPage();
                     }}
@@ -1260,10 +1295,14 @@ function RouteComponent() {
       )}
 
       <AlertDialog
-        open={deleteTarget != null}
+        open={deleteTarget !== null && deleteTarget !== undefined}
         onOpenChange={(open) => {
-          if (!open && deleteCert.isPending) return;
-          if (!open) setDeleteTarget(null);
+          if (!open && deleteCert.isPending) {
+            return;
+          }
+          if (!open) {
+            setDeleteTarget(null);
+          }
         }}
       >
         <AlertDialogContent>
@@ -1287,7 +1326,9 @@ function RouteComponent() {
               variant="destructive"
               disabled={deleteCert.isPending}
               onClick={() => {
-                if (deleteTarget) deleteCert.mutate(deleteTarget.id);
+                if (deleteTarget) {
+                  deleteCert.mutate(deleteTarget.id);
+                }
               }}
             >
               {deleteCert.isPending && <Spinner data-icon="inline-start" />}
@@ -1300,7 +1341,9 @@ function RouteComponent() {
       <AlertDialog
         open={bulkDeleteOpen}
         onOpenChange={(open) => {
-          if (!open && deleteMany.isPending) return;
+          if (!open && deleteMany.isPending) {
+            return;
+          }
           setBulkDeleteOpen(open);
         }}
       >
@@ -1325,7 +1368,9 @@ function RouteComponent() {
               variant="destructive"
               disabled={deleteMany.isPending}
               onClick={() => {
-                if (selectedIds.length > 0) deleteMany.mutate(selectedIds);
+                if (selectedIds.length > 0) {
+                  deleteMany.mutate(selectedIds);
+                }
               }}
             >
               {deleteMany.isPending && <Spinner data-icon="inline-start" />}

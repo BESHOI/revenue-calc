@@ -1,6 +1,6 @@
 import { date, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { createSelectSchema } from "drizzle-zod";
-import * as z from "zod";
+import { z } from "zod";
 
 import { user } from "./auth";
 import { certs, currencyEnum } from "./certs";

@@ -38,7 +38,7 @@ type Bank = {
 };
 
 type OffersTableProps = {
-  offers: Offer[];
+  offers: Array<Offer>;
   bankById: ReadonlyMap<string, Bank>;
   bestFixedId: string | null;
   bestVariableId: string | null;
@@ -77,7 +77,13 @@ export function OffersTable({ offers, bankById, bestFixedId, bestVariableId, sho
           const bank = bankById.get(offer.bankId);
           const isBestFixed = offer.id === bestFixedId;
           const isBestVariable = offer.id === bestVariableId;
-          const tiered = offer.rateY1Bps != null && offer.rateY2Bps != null && offer.rateY3Bps != null;
+          const tiered =
+            offer.rateY1Bps !== null &&
+            offer.rateY1Bps !== undefined &&
+            offer.rateY2Bps !== null &&
+            offer.rateY2Bps !== undefined &&
+            offer.rateY3Bps !== null &&
+            offer.rateY3Bps !== undefined;
 
           return (
             <TableRow key={offer.id}>
@@ -117,7 +123,7 @@ export function OffersTable({ offers, bankById, bestFixedId, bestVariableId, sho
               <TableCell className="whitespace-nowrap">{formatTermMonths(offer.termMonths)}</TableCell>
               <TableCell className="hidden sm:table-cell">{offer.currency}</TableCell>
               <TableCell className="hidden text-right tabular-nums lg:table-cell">
-                {offer.minAmount != null ? offer.minAmount.toLocaleString() : "—"}
+                {offer.minAmount !== null && offer.minAmount !== undefined ? offer.minAmount.toLocaleString() : "—"}
               </TableCell>
               <TableCell className="text-muted-foreground hidden whitespace-nowrap xl:table-cell">
                 <time dateTime={offer.asOf.toISOString()}>{formatDate(offer.asOf)}</time>

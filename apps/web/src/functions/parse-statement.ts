@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { extractTextItems, getDocumentProxy } from "unpdf";
-import * as z from "zod";
+import { z } from "zod";
 
 import { decodeCsvText, parseCsvStatement } from "@/lib/csv-statement";
 import { MAX_PDF_BYTES, MAX_PDF_MB } from "@/lib/import-limits";
@@ -40,30 +40,44 @@ export const parseStatementFile = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    if (!context.session?.user) throw new Error("You must be signed in");
+    if (!context.session?.user) {
+      throw new Error("You must be signed in");
+    }
 
     const fileName = data.fileName.toLowerCase();
     const isCsv = fileName.endsWith(".csv");
     const isPdfFile = fileName.endsWith(".pdf");
-    if (!isCsv && !isPdfFile) throw new Error("Statement must be a PDF or CSV file");
+    if (!isCsv && !isPdfFile) {
+      throw new Error("Statement must be a PDF or CSV file");
+    }
 
     const bytes = decodeBase64(data.data);
-    if (bytes.byteLength === 0) throw new Error("Statement file is empty");
-    if (bytes.byteLength > MAX_PDF_BYTES) throw new Error(`Statement must be ${MAX_PDF_MB} MB or smaller`);
+    if (bytes.byteLength === 0) {
+      throw new Error("Statement file is empty");
+    }
+    if (bytes.byteLength > MAX_PDF_BYTES) {
+      throw new Error(`Statement must be ${MAX_PDF_MB} MB or smaller`);
+    }
 
     if (isCsv) {
       const { text } = decodeCsvText(bytes);
-      if (!text.trim()) throw new Error("Statement file is empty");
+      if (!text.trim()) {
+        throw new Error("Statement file is empty");
+      }
       return parseCsvStatement(text);
     }
 
-    if (!hasPdfSignature(bytes)) throw new Error("Statement must be a valid PDF file");
+    if (!hasPdfSignature(bytes)) {
+      throw new Error("Statement must be a valid PDF file");
+    }
 
     try {
       const pdf = await getDocumentProxy(bytes).catch(() => {
         throw new Error("Could not read this PDF. It may be damaged.");
       });
-      if (pdf.numPages > MAX_PAGES) throw new Error(`Statement must be ${MAX_PAGES} pages or fewer`);
+      if (pdf.numPages > MAX_PAGES) {
+        throw new Error(`Statement must be ${MAX_PAGES} pages or fewer`);
+      }
 
       const { items: pages } = await extractTextItems(pdf).catch(() => {
         throw new Error("Could not read this PDF's text.");

@@ -1,6 +1,6 @@
 import { integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createSelectSchema } from "drizzle-zod";
-import * as z from "zod";
+import { z } from "zod";
 
 import { banks } from "./banks";
 import { rateTypeEnum } from "./cert-rates";
@@ -43,7 +43,7 @@ export const redemptionPolicies = pgTable("redemption_policies", {
   effectiveTo: timestamp("effective_to"),
   lockMonths: integer("lock_months").notNull().default(6),
   method: redemptionMethodEnum("method").notNull(),
-  tiers: jsonb("tiers").$type<RedemptionPolicyTier[]>().notNull().default([]),
+  tiers: jsonb("tiers").$type<Array<RedemptionPolicyTier>>().notNull().default([]),
   fixedRateBps: integer("fixed_rate_bps"),
   confidence: redemptionConfidenceEnum("confidence").notNull(),
   source: text("source").notNull(),

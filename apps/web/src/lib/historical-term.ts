@@ -15,7 +15,7 @@ function monthsBefore(date: string, months: number) {
 }
 
 export function findHistoricalTerm(
-  rows: HistoricalOffer[],
+  rows: Array<HistoricalOffer>,
   bankId: string,
   currency: string,
   rateBps: number,
@@ -36,7 +36,12 @@ export function findHistoricalTerm(
     }
 
     const offerDate = rollover ? monthsBefore(startedAt, row.termMonths) : startedAt;
-    if ((row.from != null && offerDate < row.from) || (row.to != null && offerDate > row.to)) continue;
+    if (
+      (row.from !== null && row.from !== undefined && offerDate < row.from) ||
+      (row.to !== null && row.to !== undefined && offerDate > row.to)
+    ) {
+      continue;
+    }
 
     terms.add(row.termMonths);
   }

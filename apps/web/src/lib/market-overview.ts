@@ -7,7 +7,7 @@ export type MarketOverview = {
     headlineInflation: string | null;
     conia: string | null;
   };
-  news: { title: string; url: string; date: string }[];
+  news: Array<{ title: string; url: string; date: string }>;
   fetchedAt: string;
 };
 
@@ -51,23 +51,27 @@ function news(html: string) {
 
   for (const match of html.matchAll(re)) {
     const url = match[2];
-    if (seen.has(url)) continue;
+    if (seen.has(url)) {
+      continue;
+    }
     seen.add(url);
     items.push({
       title: match[3]
-        .replace(/<[^>]+>/g, " ")
-        .replace(/&amp;/g, "&")
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&nbsp;/g, " ")
-        .replace(/\s+/g, " ")
+        .replaceAll(/<[^>]+>/g, " ")
+        .replaceAll("&amp;", "&")
+        .replaceAll("&quot;", '"')
+        .replaceAll("&#39;", "'")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&nbsp;", " ")
+        .replaceAll(/\s+/g, " ")
         .trim(),
       url: `${CBE_BASE}${url}`,
-      date: match[1].replace(/\s+/g, " ").trim(),
+      date: match[1].replaceAll(/\s+/g, " ").trim(),
     });
-    if (items.length === 3) break;
+    if (items.length === 3) {
+      break;
+    }
   }
 
   return items;

@@ -1,8 +1,7 @@
 import { auth } from "@revenue-calc/auth";
-import type { Context as HonoContext } from "hono";
 
 export type CreateContextOptions = {
-  context: HonoContext;
+  context: { req: { raw: Request } };
 };
 
 export async function createContext({ context }: CreateContextOptions) {

@@ -10,12 +10,14 @@ export const activityRepository = {
     await executor.insert(activityEvents).values(data);
   },
 
-  logMany: async (data: (typeof activityEvents.$inferInsert)[], executor: DbExecutor = db): Promise<void> => {
-    if (data.length === 0) return;
+  logMany: async (data: Array<typeof activityEvents.$inferInsert>, executor: DbExecutor = db): Promise<void> => {
+    if (data.length === 0) {
+      return;
+    }
     await executor.insert(activityEvents).values(data);
   },
 
-  findPageByUser: async (userId: string, limit: number, offset: number): Promise<ActivityEventSelect[]> => {
+  findPageByUser: async (userId: string, limit: number, offset: number): Promise<Array<ActivityEventSelect>> => {
     return db
       .select()
       .from(activityEvents)

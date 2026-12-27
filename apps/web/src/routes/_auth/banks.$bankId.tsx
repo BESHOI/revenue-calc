@@ -175,7 +175,7 @@ function RouteComponent() {
               </div>
               <p className="text-muted-foreground text-sm">
                 {bank.type === "government" ? m.common_government() : m.common_private()}
-                {bank.foundedYear != null
+                {bank.foundedYear !== null && bank.foundedYear !== undefined
                   ? ` · ${m.common_founded({ year: bank.foundedYear })}`
                   : ` · ${m.common_founded_unknown()}`}
                 {bank.previousName ? ` · ${m.common_formerly({ name: bank.previousName })}` : ""}
@@ -284,7 +284,9 @@ function RouteComponent() {
       <AlertDialog
         open={removeOpen}
         onOpenChange={(open) => {
-          if (!open && removeBank.isPending) return;
+          if (!open && removeBank.isPending) {
+            return;
+          }
           setRemoveOpen(open);
         }}
       >

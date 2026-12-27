@@ -1,5 +1,5 @@
 import { index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import * as z from "zod";
+import { z } from "zod";
 
 import { user } from "./auth";
 

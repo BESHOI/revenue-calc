@@ -13,7 +13,7 @@ export type PayoutReportRow = {
 function withRule(
   cert: CertSelect,
   payoutDateRule: string | null | undefined,
-  rateChanges: RateChange[],
+  rateChanges: Array<RateChange>,
 ): CertMetricsInput {
   return {
     ...cert,
@@ -24,15 +24,15 @@ function withRule(
 }
 
 export function buildPayoutReportRows(
-  certs: CertSelect[],
+  certs: Array<CertSelect>,
   from: Date,
   toInclusive: Date,
   payoutDateRules?: Map<string, string | null>,
   holidays?: ReadonlySet<string>,
-  changesByCert?: Map<string, RateChange[]>,
-): PayoutReportRow[] {
+  changesByCert?: Map<string, Array<RateChange>>,
+): Array<PayoutReportRow> {
   const toExclusive = new Date(toInclusive.getFullYear(), toInclusive.getMonth(), toInclusive.getDate() + 1);
-  const rows: PayoutReportRow[] = [];
+  const rows: Array<PayoutReportRow> = [];
 
   for (const cert of certs) {
     const rateChanges = changesByCert?.get(cert.id) ?? [];

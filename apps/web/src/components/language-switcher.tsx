@@ -13,7 +13,15 @@ export default function LanguageSwitcher() {
   const current = getLocale();
 
   return (
-    <Tabs value={current} onValueChange={(value) => setLocale(value as (typeof locales)[number])}>
+    <Tabs
+      value={current}
+      onValueChange={(value) => {
+        const next = locales.find((locale) => locale === value);
+        if (next) {
+          void setLocale(next);
+        }
+      }}
+    >
       <TabsList aria-label={m.language_label()}>
         {locales.map((locale) => {
           const Icon = localeIcon[locale];

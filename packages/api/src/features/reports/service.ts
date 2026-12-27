@@ -89,8 +89,8 @@ function dateTimeKey(date: Date) {
   return `${dateKey(date)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-function summaryByCurrency(rows: PayoutReportRow[]): CurrencySummary[] {
-  const currencies = new Map<string, PayoutReportRow[]>();
+function summaryByCurrency(rows: Array<PayoutReportRow>): Array<CurrencySummary> {
+  const currencies = new Map<string, Array<PayoutReportRow>>();
   for (const row of rows) {
     const list = currencies.get(row.cert.currency) ?? [];
     list.push(row);
@@ -111,7 +111,7 @@ function summaryByCurrency(rows: PayoutReportRow[]): CurrencySummary[] {
     });
 }
 
-function toRowValues(rows: PayoutReportRow[], bankNames: Map<string, string>): ReportRowValues[] {
+function toRowValues(rows: Array<PayoutReportRow>, bankNames: Map<string, string>): Array<ReportRowValues> {
   return rows.map((row) => ({
     date: dateKey(row.date),
     type: row.kind,
@@ -131,11 +131,13 @@ function toRowValues(rows: PayoutReportRow[], bankNames: Map<string, string>): R
 
 function csvCell(value: string | number | boolean) {
   let text = String(value);
-  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-function csvBlock(rows: (string | number | boolean)[][]) {
+function csvBlock(rows: Array<Array<string | number | boolean>>) {
   return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
 }
 
@@ -160,10 +162,10 @@ export function buildPayoutReport({
   to,
   format,
 }: {
-  certs: CertSelect[];
-  banks: BankSelect[];
+  certs: Array<CertSelect>;
+  banks: Array<BankSelect>;
   holidays?: ReadonlySet<string>;
-  changesByCert?: Map<string, RateChange[]>;
+  changesByCert?: Map<string, Array<RateChange>>;
   from: Date;
   to: Date;
   format: ReportFormat;

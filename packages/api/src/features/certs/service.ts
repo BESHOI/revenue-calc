@@ -36,12 +36,13 @@ async function logCertificate(
   );
 }
 
-function withRateChanges<T extends { id: string; startedAt: Date }>(cert: T, changes: CertRateChangeSelect[]) {
+function withRateChanges<T extends { id: string; startedAt: Date }>(cert: T, changes: Array<CertRateChangeSelect>) {
   return {
     ...cert,
     rateChanges: changes
-      .filter((change) => change.certId === cert.id)
-      .map((change) => ({ effectiveOn: change.effectiveOn, rateBps: change.rateBps }))
+      .flatMap((change) =>
+        change.certId === cert.id ? [{ effectiveOn: change.effectiveOn, rateBps: change.rateBps }] : [],
+      )
       .sort((left, right) => left.effectiveOn.localeCompare(right.effectiveOn)),
   };
 }
@@ -68,7 +69,7 @@ export const certService = {
     });
   },
 
-  createMany: async (inputs: CreateCertInput[], userId: string) => {
+  createMany: async (inputs: Array<CreateCertInput>, userId: string) => {
     return db.transaction(async (tx) => {
       const existing = await certRepository.findAllByUser(userId, undefined, undefined, tx);
       const keys = new Set(
@@ -84,7 +85,9 @@ export const certService = {
         const name = input.name?.trim() || `cert-${id.slice(0, 8)}`;
         const key = `${input.bankId ?? ""}|${input.amount}|${input.currency}|${input.startedAt.toISOString().slice(0, 10)}|${name}`;
 
-        if (keys.has(key)) continue;
+        if (keys.has(key)) {
+          continue;
+        }
         keys.add(key);
         rows.push({
           ...input,
@@ -115,7 +118,9 @@ export const certService = {
 
   get: async (id: string, userId: string) => {
     const cert = await certRepository.findByIdForUser(id, userId);
-    if (!cert) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+    if (!cert) {
+      throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+    }
     const changes = await certRateChangeRepository.findByCertIds([id]);
     return withRateChanges(cert, changes);
   },
@@ -125,7 +130,9 @@ export const certService = {
 
     return db.transaction(async (tx) => {
       const before = await certRepository.findByIdForUserForUpdate(id, userId, tx);
-      if (!before) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      if (!before) {
+        throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      }
 
       const name = values.name?.trim() || `cert-${id.slice(0, 8)}`;
       const quoteInvalidated =
@@ -143,12 +150,14 @@ export const certService = {
           ...values,
           name,
           matureAt: addMonths(values.startedAt, values.termMonths),
-          ...(quoteInvalidated ? { redemptionRateBps: null, redemptionQuotedAt: null } : {}),
+          ...(quoteInvalidated ? { redemptionRateBps: null, redemptionQuotedAt: null } : null),
         },
         tx,
       );
 
-      if (!cert) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      if (!cert) {
+        throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      }
       await logCertificate(tx, userId, "update", cert.id, certSnapshot(before), certSnapshot(cert));
       return cert;
     });
@@ -157,7 +166,9 @@ export const certService = {
   setRedemption: async (input: SetCertRedemptionInput, userId: string) => {
     return db.transaction(async (tx) => {
       const before = await certRepository.findByIdForUserForUpdate(input.id, userId, tx);
-      if (!before) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      if (!before) {
+        throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      }
 
       const cert = await certRepository.setRedemptionForUser(
         input.id,
@@ -168,7 +179,9 @@ export const certService = {
         },
         tx,
       );
-      if (!cert) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      if (!cert) {
+        throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      }
       await logCertificate(tx, userId, "update", cert.id, certSnapshot(before), certSnapshot(cert));
       return cert;
     });
@@ -178,13 +191,15 @@ export const certService = {
     return db.transaction(async (tx) => {
       const before = await certRepository.findByIdForUserForUpdate(id, userId, tx);
       const deletedId = await certRepository.deleteForUser(id, userId, tx);
-      if (!deletedId || !before) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      if (!deletedId || !before) {
+        throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      }
       await logCertificate(tx, userId, "delete", deletedId, certSnapshot(before), null);
       return { id: deletedId };
     });
   },
 
-  removeMany: async (ids: string[], userId: string) => {
+  removeMany: async (ids: Array<string>, userId: string) => {
     return db.transaction(async (tx) => {
       const before = await certRepository.findManyByIdsForUser(ids, userId, tx);
       const deleted = await certRepository.deleteManyForUser(ids, userId, tx);
@@ -223,7 +238,7 @@ export const certService = {
 
   applyRateChange: async (
     input: {
-      certIds: string[];
+      certIds: Array<string>;
       effectiveOn: string;
       rateBps: number;
       note?: string | null;
@@ -272,7 +287,9 @@ export const certService = {
 
   removeRateChange: async (id: string, userId: string) => {
     const deletedId = await certRateChangeRepository.removeForUser(id, userId);
-    if (!deletedId) throw new ORPCError("NOT_FOUND", { message: "Rate change not found" });
+    if (!deletedId) {
+      throw new ORPCError("NOT_FOUND", { message: "Rate change not found" });
+    }
     return { id: deletedId };
   },
 
@@ -289,7 +306,9 @@ export const certService = {
     userId: string,
   ) => {
     const cert = await certRepository.findByIdForUser(input.certId, userId);
-    if (!cert) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+    if (!cert) {
+      throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+    }
 
     const created = await certPayoutRepository.create({
       id: crypto.randomUUID(),
@@ -301,21 +320,25 @@ export const certService = {
       currency: cert.currency,
       kind: input.kind,
     });
-    if (created) return created;
+    if (created) {
+      return created;
+    }
 
     const existing = await certPayoutRepository.findOne(cert.id, input.dueOn, input.kind);
-    if (!existing) throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Could not record payout" });
+    if (!existing) {
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Could not record payout" });
+    }
     return existing;
   },
 
   markPayoutsReceived: async (
-    inputs: {
+    inputs: Array<{
       certId: string;
       dueOn: string;
       kind: "interest" | "maturity";
       amountPiastres: number;
       receivedOn?: string | null;
-    }[],
+    }>,
     userId: string,
   ) => {
     const certs = await certRepository.findManyByIdsForUser([...new Set(inputs.map((input) => input.certId))], userId);
@@ -327,7 +350,10 @@ export const certService = {
     return db.transaction(async (tx) => {
       const rows = [];
       for (const input of inputs) {
-        const cert = certById.get(input.certId)!;
+        const cert = certById.get(input.certId);
+        if (!cert) {
+          throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+        }
         const created = await certPayoutRepository.create(
           {
             id: crypto.randomUUID(),
@@ -341,7 +367,9 @@ export const certService = {
           },
           tx,
         );
-        if (created) rows.push(created);
+        if (created) {
+          rows.push(created);
+        }
       }
       return { created: rows };
     });
@@ -349,7 +377,9 @@ export const certService = {
 
   removePayout: async (id: string, userId: string) => {
     const deletedId = await certPayoutRepository.removeForUser(id, userId);
-    if (!deletedId) throw new ORPCError("NOT_FOUND", { message: "Payout not found" });
+    if (!deletedId) {
+      throw new ORPCError("NOT_FOUND", { message: "Payout not found" });
+    }
     return { id: deletedId };
   },
 

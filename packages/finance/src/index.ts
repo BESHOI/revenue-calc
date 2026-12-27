@@ -18,7 +18,7 @@ export type CertMetricsInput = {
   termMonths: number;
   payout?: CertPayout | null;
   payoutDateRule?: PayoutDateRule | null;
-  rateChanges?: RateChange[];
+  rateChanges?: Array<RateChange>;
 };
 
 const DAYS_PER_YEAR = 365;
@@ -40,8 +40,12 @@ type Fraction = { num: bigint; den: bigint };
 const ZERO: Fraction = { num: 0n, den: 1n };
 
 function addFraction(left: Fraction, right: Fraction): Fraction {
-  if (left.num === 0n) return right;
-  if (right.num === 0n) return left;
+  if (left.num === 0n) {
+    return right;
+  }
+  if (right.num === 0n) {
+    return left;
+  }
   return { num: left.num * right.den + right.num * left.den, den: left.den * right.den };
 }
 
@@ -99,7 +103,9 @@ export function addMonthsKey(value: string, months: number) {
 
 export function dateKey(value: Date | string) {
   if (typeof value === "string") {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return value;
+    }
     return localDateKey(new Date(value));
   }
   return localDateKey(value);
@@ -119,7 +125,9 @@ export function isBusinessDay(date: Date, holidays?: ReadonlySet<string>) {
 
 export function nextBusinessDayDate(date: Date, holidays?: ReadonlySet<string>) {
   const result = startOfDay(date);
-  while (!isBusinessDay(result, holidays)) result.setDate(result.getDate() + 1);
+  while (!isBusinessDay(result, holidays)) {
+    result.setDate(result.getDate() + 1);
+  }
   return result;
 }
 
@@ -127,13 +135,17 @@ export function nextBusinessDayKey(value: string, holidays?: ReadonlySet<string>
   let current = value;
   for (let attempt = 0; attempt < 30; attempt += 1) {
     current = addDaysKey(current, 1);
-    if (isBusinessDay(toUtcDate(current), holidays)) return current;
+    if (isBusinessDay(toUtcDate(current), holidays)) {
+      return current;
+    }
   }
   return current;
 }
 
 export function effectivePayoutDate(date: Date, rule?: PayoutDateRule | string | null, holidays?: ReadonlySet<string>) {
-  if (rule !== "next_business_day") return startOfDay(date);
+  if (rule !== "next_business_day") {
+    return startOfDay(date);
+  }
   return nextBusinessDayDate(date, holidays);
 }
 
@@ -183,12 +195,14 @@ export function rateAt(cert: Pick<CertMetricsInput, "rateBps" | "startedAt" | "r
 
 type RatePeriod = { start: Date; end: Date; rateBps: number };
 
-function ratePeriods(cert: CertMetricsInput, start: Date, end: Date): RatePeriod[] {
-  if (start.getTime() >= end.getTime()) return [];
+function ratePeriods(cert: CertMetricsInput, start: Date, end: Date): Array<RatePeriod> {
+  if (start.getTime() >= end.getTime()) {
+    return [];
+  }
   const changes = [...(cert.rateChanges ?? [])]
     .filter((change) => change.effectiveOn >= localDateKey(start) && change.effectiveOn < localDateKey(end))
     .sort((left, right) => left.effectiveOn.localeCompare(right.effectiveOn));
-  const periods: RatePeriod[] = [];
+  const periods: Array<RatePeriod> = [];
   let cursor = start;
   let currentRate = rateAt(cert, start);
   for (const change of changes) {
@@ -199,7 +213,9 @@ function ratePeriods(cert: CertMetricsInput, start: Date, end: Date): RatePeriod
     cursor = boundary;
     currentRate = change.rateBps;
   }
-  if (cursor.getTime() < end.getTime()) periods.push({ start: cursor, end, rateBps: currentRate });
+  if (cursor.getTime() < end.getTime()) {
+    periods.push({ start: cursor, end, rateBps: currentRate });
+  }
   return periods;
 }
 
@@ -224,11 +240,15 @@ function dailyFraction(amountEgp: number, rateBps: number, days: number): Fracti
 
 function accrualFraction(cert: CertMetricsInput, from: Date, toExclusive: Date): Fraction {
   const { start, end } = activeRange(cert, from, toExclusive);
-  if (start.getTime() >= end.getTime()) return ZERO;
+  if (start.getTime() >= end.getTime()) {
+    return ZERO;
+  }
   let total = ZERO;
   for (const period of ratePeriods(cert, start, end)) {
     const days = localDayCount(period.start, period.end);
-    if (days <= 0) continue;
+    if (days <= 0) {
+      continue;
+    }
     if (cert.payout === "daily") {
       total = addFraction(total, dailyFraction(cert.amount, period.rateBps, days));
       continue;
@@ -261,11 +281,15 @@ export function accruedBetween(cert: CertMetricsInput, from: Date, toExclusive: 
 function periodInterestFraction(cert: CertMetricsInput, from: Date, toExclusive: Date, months: number): Fraction {
   const { start, end } = activeRange(cert, from, toExclusive);
   const totalDays = localDayCount(start, end);
-  if (totalDays <= 0 || months <= 0) return ZERO;
+  if (totalDays <= 0 || months <= 0) {
+    return ZERO;
+  }
   let total = ZERO;
   for (const period of ratePeriods(cert, start, end)) {
     const days = localDayCount(period.start, period.end);
-    if (days <= 0) continue;
+    if (days <= 0) {
+      continue;
+    }
     total = addFraction(total, {
       num: BigInt(cert.amount) * BigInt(PIASTRES_PER_EGP) * BigInt(period.rateBps) * BigInt(days) * BigInt(months),
       den: 10_000n * 12n * BigInt(totalDays),
@@ -281,7 +305,9 @@ export function interestForPeriod(cert: CertMetricsInput, from: Date, toExclusiv
 function effectiveRateForPeriod(cert: CertMetricsInput, from: Date, toExclusive: Date) {
   const { start, end } = activeRange(cert, from, toExclusive);
   const totalDays = localDayCount(start, end);
-  if (totalDays <= 0) return rateAt(cert, from);
+  if (totalDays <= 0) {
+    return rateAt(cert, from);
+  }
   let weighted = 0;
   for (const period of ratePeriods(cert, start, end)) {
     weighted += period.rateBps * localDayCount(period.start, period.end);
@@ -298,11 +324,13 @@ export function expectedRevenue(cert: CertMetricsInput) {
   return interestForPeriod(cert, cert.startedAt, cert.matureAt, cert.termMonths);
 }
 
-export function accruedByCurrency(certs: CertMetricsInput[], from: Date, toExclusive: Date) {
+export function accruedByCurrency(certs: Array<CertMetricsInput>, from: Date, toExclusive: Date) {
   const totals = new Map<string, number>();
   for (const cert of certs) {
     const accrued = accruedBetween(cert, from, toExclusive);
-    if (accrued <= 0) continue;
+    if (accrued <= 0) {
+      continue;
+    }
     totals.set(cert.currency, (totals.get(cert.currency) ?? 0) + accrued);
   }
   return totals;
@@ -312,7 +340,7 @@ export function sortCurrencyTotals(totals: Map<string, number>) {
   return [...totals.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
-export function earningsTodayByCurrency(certs: CertMetricsInput[], now = new Date()) {
+export function earningsTodayByCurrency(certs: Array<CertMetricsInput>, now = new Date()) {
   const today = startOfDay(now);
   return sortCurrencyTotals(accruedByCurrency(certs, today, addDays(today, 1)));
 }
@@ -325,22 +353,30 @@ export type ScheduledPayout = {
   kind: "interest" | "maturity";
 };
 
-function periodicSchedule(cert: CertMetricsInput, holidays?: ReadonlySet<string>): ScheduledPayout[] {
+function periodicSchedule(cert: CertMetricsInput, holidays?: ReadonlySet<string>): Array<ScheduledPayout> {
   const payout = cert.payout;
-  if (!payout || payout === "daily" || payout === "at_maturity") return [];
+  if (!payout || payout === "daily" || payout === "at_maturity") {
+    return [];
+  }
   const months = PAYOUT_MONTHS[payout];
   const maturityTime = startOfDay(cert.matureAt).getTime();
-  const scheduledDates: Date[] = [];
+  const scheduledDates: Array<Date> = [];
   for (let count = months; ; count += months) {
     const scheduledDate = addMonthsClamped(cert.startedAt, count);
-    if (scheduledDate.getTime() > maturityTime) break;
+    if (scheduledDate.getTime() > maturityTime) {
+      break;
+    }
     scheduledDates.push(scheduledDate);
-    if (scheduledDate.getTime() === maturityTime) break;
+    if (scheduledDate.getTime() === maturityTime) {
+      break;
+    }
   }
-  if (scheduledDates.length === 0) return [];
+  if (scheduledDates.length === 0) {
+    return [];
+  }
 
-  const periodFractions: Fraction[] = [];
-  const periodRates: number[] = [];
+  const periodFractions: Array<Fraction> = [];
+  const periodRates: Array<number> = [];
   let periodStart = cert.startedAt;
   for (const scheduledDate of scheduledDates) {
     periodFractions.push(periodInterestFraction(cert, periodStart, scheduledDate, months));
@@ -385,7 +421,9 @@ export function scheduledPayouts(
   if (payout === "at_maturity") {
     const maturityDate = effectivePayoutDate(cert.matureAt, cert.payoutDateRule, holidays);
     const maturityTime = maturityDate.getTime();
-    if (maturityTime < fromTime || maturityTime >= toTime) return [];
+    if (maturityTime < fromTime || maturityTime >= toTime) {
+      return [];
+    }
     return [
       {
         date: maturityDate,
@@ -400,7 +438,7 @@ export function scheduledPayouts(
   }
 
   if (payout === "daily") {
-    const payouts: ScheduledPayout[] = [];
+    const payouts: Array<ScheduledPayout> = [];
     for (let day = new Date(fromTime); day.getTime() < toTime; day = addDays(day, 1)) {
       const fraction = accrualFraction(cert, day, addDays(day, 1));
       if (fraction.num > 0n) {
@@ -432,10 +470,10 @@ export type ActualPayout = {
 };
 
 export function payoutByCurrency(
-  certs: CertMetricsInput[],
+  certs: Array<CertMetricsInput>,
   from: Date,
   toExclusive: Date,
-  actualPayouts: ActualPayout[] = [],
+  actualPayouts: Array<ActualPayout> = [],
   holidays?: ReadonlySet<string>,
 ) {
   const totals = new Map<string, number>();
@@ -450,14 +488,18 @@ export function payoutByCurrency(
     for (const payout of scheduledPayouts(cert, from, toExclusive, holidays)) {
       const key = cert.id ? `${cert.id}:${localDateKey(payout.date)}:${payout.kind}` : undefined;
       const actual = key ? actualByKey.get(key) : undefined;
-      if (key && actual) matched.add(key);
+      if (key && actual) {
+        matched.add(key);
+      }
       totals.set(cert.currency, (totals.get(cert.currency) ?? 0) + (actual?.amountPiastres ?? payout.amountPiastres));
     }
   }
 
   for (const actual of actualPayouts) {
     const key = `${actual.certId}:${actual.dueOn}:${actual.kind}`;
-    if (matched.has(key) || actual.dueOn < fromKey || actual.dueOn >= toKey) continue;
+    if (matched.has(key) || actual.dueOn < fromKey || actual.dueOn >= toKey) {
+      continue;
+    }
     totals.set(actual.currency, (totals.get(actual.currency) ?? 0) + actual.amountPiastres);
   }
   return totals;
@@ -473,17 +515,19 @@ export type UpcomingPayout = {
 };
 
 export function upcomingPayouts(
-  certs: CertMetricsInput[],
+  certs: Array<CertMetricsInput>,
   from: Date,
   toExclusive: Date,
   holidays?: ReadonlySet<string>,
-  actualPayouts: ActualPayout[] = [],
+  actualPayouts: Array<ActualPayout> = [],
 ) {
   const actualKeys = new Set(actualPayouts.map((payout) => `${payout.certId}:${payout.dueOn}:${payout.kind}`));
-  const payouts: UpcomingPayout[] = [];
+  const payouts: Array<UpcomingPayout> = [];
   for (const cert of certs) {
     for (const payout of scheduledPayouts(cert, from, toExclusive, holidays)) {
-      if (cert.id && actualKeys.has(`${cert.id}:${localDateKey(payout.date)}:${payout.kind}`)) continue;
+      if (cert.id && actualKeys.has(`${cert.id}:${localDateKey(payout.date)}:${payout.kind}`)) {
+        continue;
+      }
       payouts.push({
         id: cert.id,
         name: cert.name,
@@ -498,9 +542,9 @@ export function upcomingPayouts(
 }
 
 export function payoutSummary(
-  certs: CertMetricsInput[],
+  certs: Array<CertMetricsInput>,
   now = new Date(),
-  actualPayouts: ActualPayout[] = [],
+  actualPayouts: Array<ActualPayout> = [],
   holidays?: ReadonlySet<string>,
 ) {
   const todayStart = startOfDay(now);
@@ -524,7 +568,7 @@ export function payoutSummary(
   };
 }
 
-export function accrualSummary(certs: CertMetricsInput[], now = new Date()) {
+export function accrualSummary(certs: Array<CertMetricsInput>, now = new Date()) {
   const todayStart = startOfDay(now);
   const tomorrowStart = addDays(todayStart, 1);
   const dayAfterTomorrowStart = addDays(todayStart, 2);
@@ -550,17 +594,23 @@ export function accrualSummary(certs: CertMetricsInput[], now = new Date()) {
 
 export function averageDailyByCurrency(totals: Map<string, number>, days: number) {
   const averages = new Map<string, number>();
-  if (days <= 0) return averages;
-  for (const [currency, amount] of totals) averages.set(currency, amount / days);
+  if (days <= 0) {
+    return averages;
+  }
+  for (const [currency, amount] of totals) {
+    averages.set(currency, amount / days);
+  }
   return averages;
 }
 
 export function percentChange(current: number | undefined, previous: number | undefined) {
-  if (!previous || previous <= 0) return null;
+  if (!previous || previous <= 0) {
+    return null;
+  }
   return (((current ?? 0) - previous) / previous) * 100;
 }
 
-export function payoutDetails(certs: CertMetricsInput[], now = new Date()) {
+export function payoutDetails(certs: Array<CertMetricsInput>, now = new Date()) {
   return certs.map((cert) => ({
     ...cert,
     interest: expectedRevenue(cert),

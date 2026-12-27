@@ -9,7 +9,7 @@ export type ScoredOffer = {
 
 export function annualizedRateBps(offer: ScoredOffer) {
   const tiers = [offer.rateY1Bps, offer.rateY2Bps, offer.rateY3Bps];
-  if (tiers.every((rate): rate is number => rate != null)) {
+  if (tiers.every((rate): rate is number => rate !== null && rate !== undefined)) {
     return Math.round(tiers.reduce((total, rate) => total + rate, 0) / tiers.length);
   }
 
@@ -17,7 +17,9 @@ export function annualizedRateBps(offer: ScoredOffer) {
 }
 
 export function realRateBps(annualizedBps: number, inflationBps: number | null) {
-  if (inflationBps == null || inflationBps <= 0) return annualizedBps;
+  if (inflationBps === null || inflationBps === undefined || inflationBps <= 0) {
+    return annualizedBps;
+  }
   return Math.round(((1 + annualizedBps / 10_000) / (1 + inflationBps / 10_000) - 1) * 10_000);
 }
 
@@ -34,23 +36,24 @@ export function compareOffers(left: ScoredOffer, right: ScoredOffer, inflationBp
   );
 }
 
-export function bestOffer<T extends ScoredOffer>(offers: T[], inflationBps: number | null) {
+export function bestOffer<T extends ScoredOffer>(offers: Array<T>, inflationBps: number | null) {
   return offers.reduce<T | null>(
-    (best, offer) => (best == null || compareOffers(offer, best, inflationBps) < 0 ? offer : best),
+    (best, offer) =>
+      best === null || best === undefined || compareOffers(offer, best, inflationBps) < 0 ? offer : best,
     null,
   );
 }
 
 type TypedOffer = ScoredOffer & { rateType: string };
 
-export function bestFixedOffer<T extends TypedOffer>(offers: T[], inflationBps: number | null) {
+export function bestFixedOffer<T extends TypedOffer>(offers: Array<T>, inflationBps: number | null) {
   return bestOffer(
     offers.filter((offer) => offer.rateType !== "variable"),
     inflationBps,
   );
 }
 
-export function bestVariableOffer<T extends TypedOffer>(offers: T[], inflationBps: number | null) {
+export function bestVariableOffer<T extends TypedOffer>(offers: Array<T>, inflationBps: number | null) {
   return bestOffer(
     offers.filter((offer) => offer.rateType === "variable"),
     inflationBps,

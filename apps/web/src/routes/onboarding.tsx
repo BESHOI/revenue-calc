@@ -6,7 +6,7 @@ import { Input } from "@revenue-calc/ui/components/input";
 import { Skeleton } from "@revenue-calc/ui/components/skeleton";
 import { cn } from "@revenue-calc/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AlertCircleIcon, CheckIcon, FileUpIcon, LayoutDashboardIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { BankLogo } from "@/components/bank-logo";
 import { getUser } from "@/functions/get-user";
 import { bankDisplayName, bankSearchText } from "@/lib/bank-names";
+import { redirectTo } from "@/lib/redirect";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
 import { client, orpc } from "@/utils/orpc";
@@ -23,10 +24,10 @@ export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
     const data = await getUser();
     if (!data.session?.user) {
-      throw redirect({ to: "/login" });
+      redirectTo({ to: "/login" });
     }
     if (data.session.user.onboardedAt) {
-      throw redirect({ to: "/dashboard" });
+      redirectTo({ to: "/dashboard" });
     }
   },
 });
@@ -41,7 +42,7 @@ function RouteComponent() {
   const [step, setStep] = useState<"banks" | "next">("banks");
 
   const saveBanks = useMutation({
-    mutationFn: (bankIds: string[]) => Promise.all(bankIds.map((bankId) => client.userBanks.add({ bankId }))),
+    mutationFn: (bankIds: Array<string>) => Promise.all(bankIds.map((bankId) => client.userBanks.add({ bankId }))),
     onSuccess: async (_, bankIds) => {
       toast.success(m.onboard_banks_saved({ count: bankIds.length }));
       await queryClient.invalidateQueries({ queryKey: orpc.userBanks.list.queryKey(), refetchType: "all" });
@@ -58,8 +59,11 @@ function RouteComponent() {
   const toggleBank = (bankId: string) => {
     setSelected((current) => {
       const next = new Set(current);
-      if (next.has(bankId)) next.delete(bankId);
-      else next.add(bankId);
+      if (next.has(bankId)) {
+        next.delete(bankId);
+      } else {
+        next.add(bankId);
+      }
       return next;
     });
   };
@@ -84,7 +88,7 @@ function RouteComponent() {
                 <CardDescription>{m.onboard_import_desc()}</CardDescription>
               </CardHeader>
               <CardContent>
-                <Button className="w-full" onClick={() => navigate({ to: "/import" })}>
+                <Button className="w-full" onClick={() => void navigate({ to: "/import" })}>
                   {m.onboard_import_button()}
                 </Button>
               </CardContent>
@@ -102,7 +106,7 @@ function RouteComponent() {
                 <Button
                   className="w-full"
                   variant="outline"
-                  onClick={() => navigate({ to: "/dashboard", replace: true })}
+                  onClick={() => void navigate({ to: "/dashboard", replace: true })}
                 >
                   {m.onboard_go_dashboard()}
                 </Button>

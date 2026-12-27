@@ -26,7 +26,7 @@ import {
 } from "@revenue-calc/db/schema/certs";
 import { createFeedbackSchema } from "@revenue-calc/db/schema/feedback";
 import { selectRedemptionPolicySchema } from "@revenue-calc/db/schema/redemption-policies";
-import * as z from "zod";
+import { z } from "zod";
 
 import { certService } from "../features/certs/service";
 import { buildPayoutReport } from "../features/reports/service";
@@ -256,7 +256,7 @@ export const appRouter = {
           bankHolidayRepository.findAll(),
           certRateChangeRepository.findByUser(context.session.user.id),
         ]);
-        const changesByCert = new Map<string, { effectiveOn: string; rateBps: number }[]>();
+        const changesByCert = new Map<string, Array<{ effectiveOn: string; rateBps: number }>>();
         for (const change of rateChanges) {
           const list = changesByCert.get(change.certId) ?? [];
           list.push({ effectiveOn: change.effectiveOn, rateBps: change.rateBps });
@@ -271,7 +271,9 @@ export const appRouter = {
           to: parseReportDate(input.to),
           format: input.format,
         });
-        if (report.rowCount === 0) throw new ORPCError("BAD_REQUEST", { message: "No payouts in this period." });
+        if (report.rowCount === 0) {
+          throw new ORPCError("BAD_REQUEST", { message: "No payouts in this period." });
+        }
         return report;
       }),
   },

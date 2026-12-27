@@ -9,7 +9,7 @@ import { certs, certSnapshot } from "../schema/certs";
 import { userBanks } from "../schema/user-banks";
 
 export const userBankRepository = {
-  findAllByUser: async (userId: string): Promise<BankSelect[]> => {
+  findAllByUser: async (userId: string): Promise<Array<BankSelect>> => {
     const rows = await db
       .select({ bank: banks })
       .from(userBanks)

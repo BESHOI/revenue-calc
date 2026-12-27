@@ -5,7 +5,7 @@ import { useForm } from "@tanstack/react-form";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import * as z from "zod";
+import { z } from "zod";
 
 import LanguageSwitcher from "@/components/language-switcher";
 import SignUpForm from "@/components/sign-up-form";
@@ -49,23 +49,26 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
       if (mode === "magic") {
         const derived = value.email
           .split("@")[0]
-          .replace(/[._-]+/g, " ")
-          .replace(/\b\w/g, (c) => c.toUpperCase())
+          .replaceAll(/[._-]+/g, " ")
+          .replaceAll(/\b\w/g, (c) => c.toUpperCase())
           .trim();
         const { error } = await authClient.signIn.magicLink({
           email: value.email,
           name: derived,
           callbackURL: "/dashboard",
         });
-        if (error) toast.error(error.message || m.auth_failed_send());
-        else toast.success(m.auth_check_email());
+        if (error) {
+          toast.error(error.message || m.auth_failed_send());
+        } else {
+          toast.success(m.auth_check_email());
+        }
       } else {
         await authClient.signIn.email(
-          { email: value.email, password: value.password! },
+          { email: value.email, password: value.password },
           {
             onSuccess: () => {
               toast.success(m.auth_sign_in_success());
-              navigate({ to: "/dashboard" });
+              void navigate({ to: "/dashboard" });
             },
             onError: (err) => {
               toast.error(err.error.message || m.auth_sign_in_failed());
@@ -87,7 +90,7 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          form.handleSubmit();
+          void form.handleSubmit();
         }}
       >
         <FieldGroup>

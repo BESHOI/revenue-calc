@@ -1,6 +1,6 @@
 import { boolean, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createSelectSchema } from "drizzle-zod";
-import * as z from "zod";
+import { z } from "zod";
 
 export const bankEnum = pgEnum("bankType", ["government", "private"]);
 

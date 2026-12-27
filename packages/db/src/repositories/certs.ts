@@ -8,8 +8,8 @@ import type { CertSelect } from "../schema/certs";
 import { certs } from "../schema/certs";
 
 export type CertFilters = {
-  bankIds?: string[];
-  currencies?: CertSelect["currency"][];
+  bankIds?: Array<string>;
+  currencies?: Array<CertSelect["currency"]>;
   maturity?: "next30" | "next90" | "thisYear";
   status?: "active" | "matured";
   renewable?: boolean;
@@ -25,12 +25,16 @@ export const certRepository = {
   create: async (data: typeof certs.$inferInsert, executor: DbExecutor = db): Promise<CertSelect> => {
     const [row] = await executor.insert(certs).values(data).returning();
 
-    if (!row) throw new Error("Failed to create certificate");
+    if (!row) {
+      throw new Error("Failed to create certificate");
+    }
     return row;
   },
 
-  createMany: async (data: (typeof certs.$inferInsert)[], executor: DbExecutor = db): Promise<CertSelect[]> => {
-    if (data.length === 0) return [];
+  createMany: async (data: Array<typeof certs.$inferInsert>, executor: DbExecutor = db): Promise<Array<CertSelect>> => {
+    if (data.length === 0) {
+      return [];
+    }
     return executor.insert(certs).values(data).returning();
   },
 
@@ -39,9 +43,9 @@ export const certRepository = {
     search?: string,
     filters?: CertFilters,
     executor: DbExecutor = db,
-  ): Promise<CertSelect[]> => {
+  ): Promise<Array<CertSelect>> => {
     const pattern = search ? `%${search}%` : undefined;
-    const numericPattern = search ? `%${search.replace(/[,\s%]/g, "")}%` : undefined;
+    const numericPattern = search ? `%${search.replaceAll(/[,\s%]/g, "")}%` : undefined;
     const conditions = [eq(certs.userId, userId)];
     const currentRateSql = sql`coalesce((select ${certRateChanges.rateBps} from ${certRateChanges} where ${certRateChanges.certId} = ${certs.id} and ${certRateChanges.effectiveOn} <= current_date order by ${certRateChanges.effectiveOn} desc limit 1), ${certs.rateBps})`;
 
@@ -67,15 +71,33 @@ export const certRepository = {
       );
     }
 
-    if (filters?.bankIds?.length) conditions.push(inArray(certs.bankId, filters.bankIds));
-    if (filters?.currencies?.length) conditions.push(inArray(certs.currency, filters.currencies));
-    if (filters?.renewable != null) conditions.push(eq(certs.renewable, filters.renewable));
-    if (filters?.amountMin != null) conditions.push(gte(certs.amount, filters.amountMin));
-    if (filters?.amountMax != null) conditions.push(lte(certs.amount, filters.amountMax));
-    if (filters?.rateMin != null) conditions.push(sql`${currentRateSql} >= ${Math.round(filters.rateMin * 100)}`);
-    if (filters?.rateMax != null) conditions.push(sql`${currentRateSql} <= ${Math.round(filters.rateMax * 100)}`);
-    if (filters?.termMinMonths != null) conditions.push(gte(certs.termMonths, filters.termMinMonths));
-    if (filters?.termMaxMonths != null) conditions.push(lte(certs.termMonths, filters.termMaxMonths));
+    if (filters?.bankIds?.length) {
+      conditions.push(inArray(certs.bankId, filters.bankIds));
+    }
+    if (filters?.currencies?.length) {
+      conditions.push(inArray(certs.currency, filters.currencies));
+    }
+    if (filters?.renewable !== null && filters?.renewable !== undefined) {
+      conditions.push(eq(certs.renewable, filters.renewable));
+    }
+    if (filters?.amountMin !== null && filters?.amountMin !== undefined) {
+      conditions.push(gte(certs.amount, filters.amountMin));
+    }
+    if (filters?.amountMax !== null && filters?.amountMax !== undefined) {
+      conditions.push(lte(certs.amount, filters.amountMax));
+    }
+    if (filters?.rateMin !== null && filters?.rateMin !== undefined) {
+      conditions.push(sql`${currentRateSql} >= ${Math.round(filters.rateMin * 100)}`);
+    }
+    if (filters?.rateMax !== null && filters?.rateMax !== undefined) {
+      conditions.push(sql`${currentRateSql} <= ${Math.round(filters.rateMax * 100)}`);
+    }
+    if (filters?.termMinMonths !== null && filters?.termMinMonths !== undefined) {
+      conditions.push(gte(certs.termMonths, filters.termMinMonths));
+    }
+    if (filters?.termMaxMonths !== null && filters?.termMaxMonths !== undefined) {
+      conditions.push(lte(certs.termMonths, filters.termMaxMonths));
+    }
 
     if (filters?.maturity === "next30") {
       conditions.push(sql`${certs.matureAt} >= now()`, sql`${certs.matureAt} <= now() + interval '30 days'`);
@@ -128,15 +150,21 @@ export const certRepository = {
     return row;
   },
 
-  findManyByIdsForUser: async (ids: string[], userId: string, executor: DbExecutor = db): Promise<CertSelect[]> => {
-    if (ids.length === 0) return [];
+  findManyByIdsForUser: async (
+    ids: Array<string>,
+    userId: string,
+    executor: DbExecutor = db,
+  ): Promise<Array<CertSelect>> => {
+    if (ids.length === 0) {
+      return [];
+    }
     return executor
       .select()
       .from(certs)
       .where(and(eq(certs.userId, userId), inArray(certs.id, ids)));
   },
 
-  findUpcomingByUser: async (userId: string, from: Date, to: Date, limit: number): Promise<CertSelect[]> => {
+  findUpcomingByUser: async (userId: string, from: Date, to: Date, limit: number): Promise<Array<CertSelect>> => {
     return db
       .select()
       .from(certs)
@@ -184,7 +212,7 @@ export const certRepository = {
     return row?.id;
   },
 
-  deleteManyForUser: async (ids: string[], userId: string, executor: DbExecutor = db): Promise<string[]> => {
+  deleteManyForUser: async (ids: Array<string>, userId: string, executor: DbExecutor = db): Promise<Array<string>> => {
     const rows = await executor
       .delete(certs)
       .where(and(eq(certs.userId, userId), inArray(certs.id, ids)))

@@ -70,11 +70,15 @@ export const app = factory
   .use("/*", async (c, next) => {
     const context = await createContext({ context: c });
     const rpcResult = await rpcHandler.handle(c.req.raw, { prefix: "/rpc", context });
-    if (rpcResult.matched) return c.newResponse(rpcResult.response.body, rpcResult.response);
+    if (rpcResult.matched) {
+      return c.newResponse(rpcResult.response.body, rpcResult.response);
+    }
     // Security: gate docs in production (remove condition to make public)
     if (env.NODE_ENV !== "production") {
       const apiResult = await apiHandler.handle(c.req.raw, { prefix: "/api-reference", context });
-      if (apiResult.matched) return c.newResponse(apiResult.response.body, apiResult.response);
+      if (apiResult.matched) {
+        return c.newResponse(apiResult.response.body, apiResult.response);
+      }
     }
     await next();
   })

@@ -9,11 +9,12 @@ import {
 import { Separator } from "@revenue-calc/ui/components/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@revenue-calc/ui/components/sidebar";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Outlet, createFileRoute, redirect, useLocation } from "@tanstack/react-router";
+import { Link, Outlet, createFileRoute, useLocation } from "@tanstack/react-router";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { getUser } from "@/functions/get-user";
 import { bankDisplayName } from "@/lib/bank-names";
+import { redirectTo } from "@/lib/redirect";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
 import { orpc } from "@/utils/orpc";
@@ -23,14 +24,10 @@ export const Route = createFileRoute("/_auth")({
   beforeLoad: async () => {
     const data = await getUser();
     if (!data.session?.user) {
-      throw redirect({
-        to: "/login",
-      });
+      redirectTo({ to: "/login" });
     }
     if (!data.session.user.onboardedAt) {
-      throw redirect({
-        to: "/onboarding",
-      });
+      redirectTo({ to: "/onboarding" });
     }
     return { session: { data: data.session } };
   },
@@ -42,7 +39,7 @@ function AuthLayout() {
   const locale = getLocale();
   const bankId = pathname.match(/^\/banks\/([^/]+)$/)?.[1];
   const isImport = pathname.startsWith("/import");
-  const banksQuery = useQuery({ ...orpc.banks.list.queryOptions(), enabled: bankId != null });
+  const banksQuery = useQuery({ ...orpc.banks.list.queryOptions(), enabled: bankId !== null && bankId !== undefined });
   const bank = banksQuery.data?.find((item) => item.id === bankId);
   const bankName = bank ? bankDisplayName(bank, locale) : undefined;
   const pageTitle = pathname.startsWith("/settings")

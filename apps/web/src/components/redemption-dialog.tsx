@@ -22,9 +22,9 @@ export function RedemptionDialog({
 }: {
   cert: BreakSwitchCert;
   onClose: () => void;
-  allRates: BreakSwitchOffer[];
-  currentOffers: BreakSwitchOffer[];
-  policies: RedemptionPolicyRecord[];
+  allRates: Array<BreakSwitchOffer>;
+  currentOffers: Array<BreakSwitchOffer>;
+  policies: Array<RedemptionPolicyRecord>;
   savedBankIds: Set<string>;
   bankLabel: (bankId: string) => string;
   now: Date;
@@ -33,7 +33,9 @@ export function RedemptionDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          onClose();
+        }
       }}
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">

@@ -67,7 +67,7 @@ const link = new RPCLink({
 });
 
 const getORPCClient = () => {
-  return createORPCClient(link) as RouterClient<AppRouter>;
+  return createORPCClient<RouterClient<AppRouter>>(link);
 };
 
 export const client: RouterClient<AppRouter> = getORPCClient();

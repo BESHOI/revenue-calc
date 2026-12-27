@@ -6,7 +6,7 @@ import type { CertPayoutSelect } from "../schema/cert-payouts";
 import { certPayouts } from "../schema/cert-payouts";
 
 export const certPayoutRepository = {
-  findAllByUser: async (userId: string, executor: DbExecutor = db): Promise<CertPayoutSelect[]> => {
+  findAllByUser: async (userId: string, executor: DbExecutor = db): Promise<Array<CertPayoutSelect>> => {
     return executor
       .select()
       .from(certPayouts)

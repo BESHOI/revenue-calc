@@ -65,7 +65,7 @@ function RouteComponent() {
 
   type Bank = NonNullable<typeof banksQuery.data>[number];
 
-  const [selectedBanks, setSelectedBanks] = useState<Bank[] | null>(null);
+  const [selectedBanks, setSelectedBanks] = useState<Array<Bank> | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const loading = banksQuery.isPending || ratesQuery.isPending || myBanksQuery.isPending;
@@ -139,7 +139,7 @@ function RouteComponent() {
                 <ComboboxContent anchor={anchor}>
                   <ComboboxEmpty>{m.offers_no_banks_found()}</ComboboxEmpty>
                   <ComboboxList>
-                    {(bank) => (
+                    {(bank: Bank) => (
                       <ComboboxItem key={bank.id} value={bank}>
                         {bankDisplayName(bank, locale)}
                       </ComboboxItem>

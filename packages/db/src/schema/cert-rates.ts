@@ -1,6 +1,6 @@
 import { integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createSelectSchema } from "drizzle-zod";
-import * as z from "zod";
+import { z } from "zod";
 
 import { banks } from "./banks";
 import { currencyEnum, payoutEnum } from "./certs";

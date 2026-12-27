@@ -70,13 +70,14 @@ type CurrencyTotal = [string, number];
 
 function monthRangeLabel(date: Date, locale: string) {
   const month = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", { month: "short" }).format(date);
-  const days = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format;
+  const numberFormat = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
+  const days = (value: number) => numberFormat.format(value);
   const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
   return `${month} ${days(1)}–${days(lastDay)}`;
 }
 
 function TrendLine({ change, label }: { change: number | null; label: string }) {
-  if (change == null) {
+  if (change === null || change === undefined) {
     return (
       <div className="text-muted-foreground mt-1 flex items-center gap-1 text-[10px]">
         <MinusIcon className="size-3" />
@@ -107,7 +108,7 @@ type AccrualCardProps = {
   description: string;
   icon: ReactNode;
   gradient: string;
-  values: CurrencyTotal[];
+  values: Array<CurrencyTotal>;
   pending: boolean;
   trend?: { change: number | null; label: string };
   empty?: ReactNode;
@@ -149,9 +150,15 @@ function AccrualCard({ title, description, icon, gradient, values, pending, tren
 }
 
 function trendFor(current: Map<string, number>, previous: Map<string, number>) {
-  if (current.size !== 1) return null;
+  if (current.size !== 1) {
+    return null;
+  }
   const currency = [...current.keys()][0];
   return currency ? percentChange(current.get(currency), previous.get(currency)) : null;
+}
+
+function toEgpMap(map: Map<string, number>) {
+  return new Map([...map.entries()].map(([currency, amount]) => [currency, piastresToEgp(amount)]));
 }
 
 function RouteComponent() {
@@ -192,8 +199,6 @@ function RouteComponent() {
   }));
   const payoutsSummary = payoutSummary(certs, now, actualPayouts, holidays);
   const accrual = accrualSummary(certs, now);
-  const toEgpMap = (map: Map<string, number>) =>
-    new Map([...map.entries()].map(([currency, amount]) => [currency, piastresToEgp(amount)]));
   const todayEarnings = sortCurrencyTotals(toEgpMap(payoutsSummary.today));
   const monthEarnings = sortCurrencyTotals(accrual.month);
   const lastMonthEarnings = sortCurrencyTotals(accrual.previousMonth);
@@ -215,8 +220,12 @@ function RouteComponent() {
   for (const [bankId, offers] of offersByBank) {
     const fixed = bestFixedOffer(offers, inflationBps);
     const variable = bestVariableOffer(offers, inflationBps);
-    if (fixed) bestFixedByBank.set(bankId, fixed);
-    if (variable) bestVariableByBank.set(bankId, variable);
+    if (fixed) {
+      bestFixedByBank.set(bankId, fixed);
+    }
+    if (variable) {
+      bestVariableByBank.set(bankId, variable);
+    }
   }
 
   const marketStats = [
@@ -238,7 +247,7 @@ function RouteComponent() {
           size="sm"
           variant="outline"
           disabled={queryClient.isFetching() > 0}
-          onClick={() => queryClient.invalidateQueries()}
+          onClick={() => void queryClient.invalidateQueries()}
         >
           <RefreshCwIcon />
           {m.dash_refresh()}

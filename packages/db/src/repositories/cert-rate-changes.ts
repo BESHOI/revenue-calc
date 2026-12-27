@@ -7,7 +7,7 @@ import { certRateChanges } from "../schema/cert-rate-changes";
 import { certs } from "../schema/certs";
 
 export const certRateChangeRepository = {
-  findByUser: async (userId: string, executor: DbExecutor = db): Promise<CertRateChangeSelect[]> => {
+  findByUser: async (userId: string, executor: DbExecutor = db): Promise<Array<CertRateChangeSelect>> => {
     const rows = await executor
       .select({ change: certRateChanges })
       .from(certRateChanges)
@@ -17,8 +17,10 @@ export const certRateChangeRepository = {
     return rows.map((row) => row.change);
   },
 
-  findByCertIds: async (certIds: string[], executor: DbExecutor = db): Promise<CertRateChangeSelect[]> => {
-    if (certIds.length === 0) return [];
+  findByCertIds: async (certIds: Array<string>, executor: DbExecutor = db): Promise<Array<CertRateChangeSelect>> => {
+    if (certIds.length === 0) {
+      return [];
+    }
     return executor
       .select()
       .from(certRateChanges)
@@ -27,10 +29,12 @@ export const certRateChangeRepository = {
   },
 
   upsertMany: async (
-    rows: (typeof certRateChanges.$inferInsert)[],
+    rows: Array<typeof certRateChanges.$inferInsert>,
     executor: DbExecutor = db,
-  ): Promise<CertRateChangeSelect[]> => {
-    if (rows.length === 0) return [];
+  ): Promise<Array<CertRateChangeSelect>> => {
+    if (rows.length === 0) {
+      return [];
+    }
     return executor
       .insert(certRateChanges)
       .values(rows)
@@ -52,7 +56,9 @@ export const certRateChangeRepository = {
       .innerJoin(certs, eq(certRateChanges.certId, certs.id))
       .where(and(eq(certRateChanges.id, id), eq(certs.userId, userId)))
       .limit(1);
-    if (!owned[0]) return undefined;
+    if (!owned[0]) {
+      return undefined;
+    }
     const [row] = await executor
       .delete(certRateChanges)
       .where(eq(certRateChanges.id, id))

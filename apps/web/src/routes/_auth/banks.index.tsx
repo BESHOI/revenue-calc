@@ -60,7 +60,7 @@ type BankStats = {
 };
 
 type BankGridProps = {
-  banks: BankCard[];
+  banks: Array<BankCard>;
   myBankIds: Set<string>;
   statsByBank: Map<string, BankStats>;
   certCountByBank: Map<string, number>;
@@ -147,7 +147,9 @@ function BankGrid({ banks, myBankIds, statsByBank, certCountByBank, pending, onT
                     <span className="bg-muted text-foreground/70 px-1.5 py-0.5 text-[9px] font-medium tracking-wide uppercase">
                       {bank.type === "government" ? m.common_government() : m.common_private()}
                     </span>
-                    {bank.foundedYear != null && <span>{m.common_founded({ year: bank.foundedYear })}</span>}
+                    {bank.foundedYear !== null && bank.foundedYear !== undefined && (
+                      <span>{m.common_founded({ year: bank.foundedYear })}</span>
+                    )}
                   </CardDescription>
                 </div>
               </div>
@@ -171,7 +173,10 @@ function BankGrid({ banks, myBankIds, statsByBank, certCountByBank, pending, onT
                 <BankStat label={m.common_offers()} value={stats?.offers ?? 0} />
                 <BankStat
                   label={m.common_best_rate()}
-                  highlight={bestFixed != null || bestVariable != null}
+                  highlight={
+                    (bestFixed !== null && bestFixed !== undefined) ||
+                    (bestVariable !== null && bestVariable !== undefined)
+                  }
                   value={
                     <div className="flex flex-col gap-0.5 text-[11px] leading-tight">
                       {bestFixed && (
@@ -278,7 +283,9 @@ function RouteComponent() {
 
   const certCountByBank = new Map<string, number>();
   for (const cert of certsQuery.data ?? []) {
-    if (cert.bankId) certCountByBank.set(cert.bankId, (certCountByBank.get(cert.bankId) ?? 0) + 1);
+    if (cert.bankId) {
+      certCountByBank.set(cert.bankId, (certCountByBank.get(cert.bankId) ?? 0) + 1);
+    }
   }
 
   const query = search.trim().toLowerCase();
@@ -290,8 +297,11 @@ function RouteComponent() {
   const pending = addBank.isPending || removeBank.isPending;
 
   const toggleBank = (bank: BankCard, saved: boolean) => {
-    if (saved) setRemoveTarget(bank);
-    else addBank.mutate(bank.id);
+    if (saved) {
+      setRemoveTarget(bank);
+    } else {
+      addBank.mutate(bank.id);
+    }
   };
 
   return (
@@ -394,10 +404,14 @@ function RouteComponent() {
       </Tabs>
 
       <AlertDialog
-        open={removeTarget != null}
+        open={removeTarget !== null && removeTarget !== undefined}
         onOpenChange={(open) => {
-          if (!open && removeBank.isPending) return;
-          if (!open) setRemoveTarget(null);
+          if (!open && removeBank.isPending) {
+            return;
+          }
+          if (!open) {
+            setRemoveTarget(null);
+          }
         }}
       >
         <AlertDialogContent>
@@ -427,7 +441,9 @@ function RouteComponent() {
               variant="destructive"
               disabled={removeBank.isPending}
               onClick={() => {
-                if (removeTarget) removeBank.mutate(removeTarget.id);
+                if (removeTarget) {
+                  removeBank.mutate(removeTarget.id);
+                }
               }}
             >
               {removeBank.isPending && <Spinner data-icon="inline-start" />}

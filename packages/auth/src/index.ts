@@ -1,6 +1,14 @@
 import { i18n, locales } from "@better-auth/i18n";
 import { createDb } from "@revenue-calc/db";
-import * as schema from "@revenue-calc/db/schema/auth";
+import {
+  account,
+  accountRelations,
+  session,
+  sessionRelations,
+  user,
+  userRelations,
+  verification,
+} from "@revenue-calc/db/schema/auth";
 import { env } from "@revenue-calc/env/server";
 import { betterAuth } from "better-auth";
 import type { BetterAuthPlugin } from "better-auth";
@@ -24,7 +32,7 @@ export function createAuth() {
     database: drizzleAdapter(db, {
       provider: "pg",
 
-      schema: schema,
+      schema: { account, accountRelations, session, sessionRelations, user, userRelations, verification },
     }),
     trustedOrigins: [env.CORS_ORIGIN],
     emailAndPassword: {

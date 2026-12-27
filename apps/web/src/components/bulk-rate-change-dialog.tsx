@@ -45,7 +45,7 @@ type RateChangeCert = {
   startedAt: Date;
   matureAt: Date;
   rateBps: number;
-  rateChanges?: { effectiveOn: string; rateBps: number }[];
+  rateChanges?: Array<{ effectiveOn: string; rateBps: number }>;
 };
 
 type BankOption = {
@@ -56,7 +56,9 @@ type BankOption = {
 
 function parseRateBps(value: string) {
   const rate = Number(value);
-  if (!value.trim() || !Number.isFinite(rate)) return null;
+  if (!value.trim() || !Number.isFinite(rate)) {
+    return null;
+  }
   return Math.round(rate * 100);
 }
 
@@ -70,8 +72,8 @@ export function BulkRateChangeDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  certs: RateChangeCert[];
-  banks: BankOption[];
+  certs: Array<RateChangeCert>;
+  banks: Array<BankOption>;
   bankLabel: (bankId: string) => string;
   today: Date;
 }) {
@@ -90,21 +92,27 @@ export function BulkRateChangeDialog({
   const newRateBps = parseRateBps(newRate);
   const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(effectiveOn);
   const matches = certs.filter((cert) => {
-    if (!bankId || !dateValid || cert.bankId !== bankId) return false;
+    if (!bankId || !dateValid || cert.bankId !== bankId) {
+      return false;
+    }
     const startKey = dateKey(cert.startedAt);
     const matureKey = dateKey(cert.matureAt);
-    if (effectiveOn < startKey || effectiveOn >= matureKey) return false;
-    if (oldRateBps != null && rateBefore(cert, effectiveOn) !== oldRateBps) return false;
+    if (effectiveOn < startKey || effectiveOn >= matureKey) {
+      return false;
+    }
+    if (oldRateBps !== null && oldRateBps !== undefined && rateBefore(cert, effectiveOn) !== oldRateBps) {
+      return false;
+    }
     return true;
   });
   const selected = matches.filter((cert) => !excludedIds.has(cert.id));
   const existingCount = selected.filter((cert) =>
     (cert.rateChanges ?? []).some((change) => change.effectiveOn === effectiveOn),
   ).length;
-  const canSubmit = selected.length > 0 && newRateBps != null && dateValid;
+  const canSubmit = selected.length > 0 && newRateBps !== null && newRateBps !== undefined && dateValid;
 
   const apply = useMutation({
-    mutationFn: (input: { certIds: string[]; effectiveOn: string; rateBps: number; note?: string | null }) =>
+    mutationFn: (input: { certIds: Array<string>; effectiveOn: string; rateBps: number; note?: string | null }) =>
       client.certs.applyRateChange(input),
     onSuccess: async (result) => {
       toast.success(m.rate_change_success({ count: result.changed }));
@@ -127,7 +135,9 @@ export function BulkRateChangeDialog({
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (!next && !apply.isPending) onClose();
+          if (!next && !apply.isPending) {
+            onClose();
+          }
         }}
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -143,7 +153,9 @@ export function BulkRateChangeDialog({
                   items={bankItems}
                   value={bankId}
                   onValueChange={(value) => {
-                    if (!value) return;
+                    if (!value) {
+                      return;
+                    }
                     setBankId(value);
                     setExcludedIds(new Set());
                   }}
@@ -226,8 +238,11 @@ export function BulkRateChangeDialog({
                           onCheckedChange={(checked) =>
                             setExcludedIds((current) => {
                               const next = new Set(current);
-                              if (checked === true) next.delete(cert.id);
-                              else next.add(cert.id);
+                              if (checked === true) {
+                                next.delete(cert.id);
+                              } else {
+                                next.add(cert.id);
+                              }
                               return next;
                             })
                           }
@@ -237,7 +252,9 @@ export function BulkRateChangeDialog({
                           <div className="truncate font-medium">{cert.name}</div>
                           <div className="text-muted-foreground text-xs">
                             {bankLabel(bankId)} · {formatPercentBps(rateBefore(cert, effectiveOn), locale)} →{" "}
-                            {newRateBps != null ? formatPercentBps(newRateBps, locale) : "—"}
+                            {newRateBps !== null && newRateBps !== undefined
+                              ? formatPercentBps(newRateBps, locale)
+                              : "—"}
                           </div>
                         </div>
                       </div>
@@ -264,7 +281,9 @@ export function BulkRateChangeDialog({
       <AlertDialog
         open={confirmOpen}
         onOpenChange={(next) => {
-          if (!next && apply.isPending) return;
+          if (!next && apply.isPending) {
+            return;
+          }
           setConfirmOpen(next);
         }}
       >
@@ -274,7 +293,7 @@ export function BulkRateChangeDialog({
             <AlertDialogDescription>
               {m.rate_change_confirm_desc({
                 from: oldRate.trim() ? `${oldRate}%` : "—",
-                to: newRateBps != null ? `${newRateBps / 100}%` : "—",
+                to: newRateBps !== null && newRateBps !== undefined ? `${newRateBps / 100}%` : "—",
                 date: formatIsoDate(effectiveOn),
                 count: selected.length,
               })}
@@ -291,9 +310,11 @@ export function BulkRateChangeDialog({
             </Button>
             <Button
               type="button"
-              disabled={apply.isPending || newRateBps == null}
+              disabled={apply.isPending || newRateBps === null || newRateBps === undefined}
               onClick={() => {
-                if (newRateBps == null) return;
+                if (newRateBps === null || newRateBps === undefined) {
+                  return;
+                }
                 apply.mutate({
                   certIds: selected.map((cert) => cert.id),
                   effectiveOn,

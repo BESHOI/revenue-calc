@@ -27,7 +27,7 @@ import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertCircleIcon, FileTextIcon, MessageSquareIcon, PaperclipIcon, StarIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
-import * as z from "zod";
+import { z } from "zod";
 
 import { m } from "@/paraglide/messages";
 import { client } from "@/utils/orpc";
@@ -55,6 +55,51 @@ const feedbackSchema = z.object({
 
 type FeedbackValues = z.infer<typeof feedbackSchema>;
 
+const defaultValues: FeedbackValues = {
+  category: "bug",
+  message: "",
+  rating: null,
+  attachment: null,
+};
+
+async function onFile(file: File | undefined, onChange: (value: FeedbackValues["attachment"]) => void) {
+  if (!file) {
+    return;
+  }
+  const type = attachmentTypes.find((candidate) => candidate === file.type);
+  if (!type) {
+    toast.error(m.feedback_attachment_type());
+    return;
+  }
+  if (file.size === 0) {
+    toast.error(m.feedback_attachment_empty());
+    return;
+  }
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    toast.error(m.feedback_attachment_size());
+    return;
+  }
+
+  let dataUrl: string;
+  try {
+    dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  } catch {
+    toast.error(m.feedback_attachment_read_failed());
+    return;
+  }
+
+  onChange({
+    name: file.name,
+    type,
+    data: dataUrl.split(",")[1] ?? "",
+  });
+}
+
 function RouteComponent() {
   const submit = useMutation({
     mutationFn: (value: FeedbackValues) =>
@@ -74,12 +119,7 @@ function RouteComponent() {
   });
 
   const form = useForm({
-    defaultValues: {
-      category: "bug",
-      message: "",
-      rating: null,
-      attachment: null,
-    } as FeedbackValues,
+    defaultValues,
     validationLogic: revalidateLogic({ mode: "submit", modeAfterSubmission: "change" }),
     validators: {
       onSubmit: feedbackSchema,
@@ -95,41 +135,6 @@ function RouteComponent() {
     { value: "feature", label: m.feedback_category_feature() },
     { value: "other", label: m.feedback_category_other() },
   ] as const;
-
-  const onFile = async (file: File | undefined, onChange: (value: FeedbackValues["attachment"]) => void) => {
-    if (!file) return;
-    if (!attachmentTypes.includes(file.type as (typeof attachmentTypes)[number])) {
-      toast.error(m.feedback_attachment_type());
-      return;
-    }
-    if (file.size === 0) {
-      toast.error(m.feedback_attachment_empty());
-      return;
-    }
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      toast.error(m.feedback_attachment_size());
-      return;
-    }
-
-    let dataUrl: string;
-    try {
-      dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-    } catch {
-      toast.error(m.feedback_attachment_read_failed());
-      return;
-    }
-
-    onChange({
-      name: file.name,
-      type: file.type as (typeof attachmentTypes)[number],
-      data: dataUrl.split(",")[1] ?? "",
-    });
-  };
 
   return (
     <>
@@ -152,7 +157,7 @@ function RouteComponent() {
             onSubmit={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              form.handleSubmit();
+              void form.handleSubmit();
             }}
           >
             <FieldGroup>
@@ -163,8 +168,10 @@ function RouteComponent() {
                     <ToggleGroup
                       value={[field.state.value]}
                       onValueChange={(value) => {
-                        const next = value[0];
-                        if (next) field.handleChange(next as (typeof categories)[number]);
+                        const next = categories.find((category) => category === value[0]);
+                        if (next) {
+                          field.handleChange(next);
+                        }
                       }}
                       variant="outline"
                     >
@@ -205,7 +212,9 @@ function RouteComponent() {
                   <FieldSet>
                     <FieldLegend variant="label">{m.feedback_rating()}</FieldLegend>
                     <ToggleGroup
-                      value={field.state.value == null ? [] : [String(field.state.value)]}
+                      value={
+                        field.state.value === null || field.state.value === undefined ? [] : [String(field.state.value)]
+                      }
                       onValueChange={(value) => {
                         const next = value[0];
                         field.handleChange(next ? Number(next) : null);
@@ -220,7 +229,11 @@ function RouteComponent() {
                         >
                           <StarIcon
                             className={
-                              field.state.value != null && value <= field.state.value ? "fill-current" : undefined
+                              field.state.value !== null &&
+                              field.state.value !== undefined &&
+                              value <= field.state.value
+                                ? "fill-current"
+                                : undefined
                             }
                           />
                         </ToggleGroupItem>
@@ -271,7 +284,7 @@ function RouteComponent() {
                             aria-invalid={isInvalid}
                             onBlur={field.handleBlur}
                             onChange={(event) => {
-                              onFile(event.target.files?.[0], field.handleChange);
+                              void onFile(event.target.files?.[0], field.handleChange);
                               event.target.value = "";
                             }}
                           />

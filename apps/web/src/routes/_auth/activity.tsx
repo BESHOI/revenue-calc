@@ -36,7 +36,9 @@ export const Route = createFileRoute("/_auth/activity")({
 });
 
 function snapshotName(value: unknown, fallback: string) {
-  if (value && typeof value === "object" && "name" in value && typeof value.name === "string") return value.name;
+  if (value && typeof value === "object" && "name" in value && typeof value.name === "string") {
+    return value.name;
+  }
   return fallback;
 }
 
@@ -125,8 +127,10 @@ function RouteComponent() {
   });
 
   const prefetchPage = (nextPage: number) => {
-    if (nextPage < 1 || nextPage > changesTotalPages) return;
-    queryClient.prefetchQuery(
+    if (nextPage < 1 || nextPage > changesTotalPages) {
+      return;
+    }
+    void queryClient.prefetchQuery(
       orpc.activity.list.queryOptions({ input: { page: nextPage, pageSize: changesPageSize } }),
     );
   };
@@ -272,7 +276,7 @@ function RouteComponent() {
               {activityQuery.isPending ? (
                 <ActivityRowsSkeleton />
               ) : activityQuery.isError ? (
-                <ActivityError onRetry={() => activityQuery.refetch()} pending={activityQuery.isFetching} />
+                <ActivityError onRetry={() => void activityQuery.refetch()} pending={activityQuery.isFetching} />
               ) : changes.length > 0 ? (
                 <ul className="divide-y">
                   {changes.map((event) => (
@@ -325,10 +329,14 @@ function RouteComponent() {
         </TabsContent>
       </Tabs>
       <Dialog
-        open={markTarget != null}
+        open={markTarget !== null && markTarget !== undefined}
         onOpenChange={(open) => {
-          if (!open && markReceived.isPending) return;
-          if (!open) setMarkTarget(null);
+          if (!open && markReceived.isPending) {
+            return;
+          }
+          if (!open) {
+            setMarkTarget(null);
+          }
         }}
       >
         <DialogContent className="sm:max-w-md">
@@ -366,7 +374,9 @@ function RouteComponent() {
               type="button"
               disabled={markReceived.isPending || !markTarget?.id || !Number.isFinite(Number(markAmount))}
               onClick={() => {
-                if (!markTarget?.id) return;
+                if (!markTarget?.id) {
+                  return;
+                }
                 markReceived.mutate({
                   certId: markTarget.id,
                   dueOn: localDateKey(markTarget.date),

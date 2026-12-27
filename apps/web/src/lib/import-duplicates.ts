@@ -13,14 +13,18 @@ const isoDate = (value: Date | string) =>
 const amountKey = (cert: CertLike) => `${cert.amount}|${cert.currency}|${isoDate(cert.startedAt)}`;
 const exactKey = (cert: CertLike) => `${cert.name.trim().toLowerCase()}|${amountKey(cert)}`;
 
-export function duplicateKind(cert: CertLike, existing: CertLike[]): DuplicateKind | null {
+export function duplicateKind(cert: CertLike, existing: Array<CertLike>): DuplicateKind | null {
   const amount = amountKey(cert);
   const exact = `${cert.name.trim().toLowerCase()}|${amount}`;
   let possible = false;
 
   for (const item of existing) {
-    if (exactKey(item) === exact) return "exact";
-    if (amountKey(item) === amount) possible = true;
+    if (exactKey(item) === exact) {
+      return "exact";
+    }
+    if (amountKey(item) === amount) {
+      possible = true;
+    }
   }
 
   return possible ? "possible" : null;
