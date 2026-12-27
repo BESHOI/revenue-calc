@@ -11,6 +11,7 @@ const { db } = await import("./index");
 const { HISTORICAL_RATE_SOURCE } = await import("./constants");
 const { banks } = await import("./schema/banks");
 const { certRates } = await import("./schema/cert-rates");
+const { redemptionPolicies } = await import("./schema/redemption-policies");
 
 type BankRow = {
   id: string;
@@ -19,6 +20,7 @@ type BankRow = {
   // Optional: add foundedYear to data/banks.json when the real year is known.
   foundedYear?: number | null;
   active: boolean;
+  importStartDateRule?: "purchase_date" | "next_business_day";
 };
 
 type OfferRow = {
@@ -76,6 +78,33 @@ const historyRows = ["history-nbe-bm.json", "history-other-banks.json"].flatMap(
     ).rows,
 );
 
+type PolicyRow = {
+  id: string;
+  bankId: string;
+  productPattern?: string | null;
+  currency?: OfferRow["currency"] | null;
+  termMonths?: number | null;
+  payout?: string | null;
+  rateType?: OfferRow["rateType"] | null;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  lockMonths?: number;
+  method: "rate_cut_pp" | "profit_cut_pct" | "recalc_rate" | "upfront_fee_pct";
+  valuesBps?: number[];
+  tiers?: { fromMonth: number; toMonth: number; valueBps: number }[];
+  fixedRateBps?: number | null;
+  confidence: "published" | "estimate";
+  source: string;
+  sourceUrl?: string | null;
+  asOf: string;
+  priority?: number;
+  notes?: string | null;
+};
+
+const policyFile = JSON.parse(
+  readFileSync(new URL("../../../data/redemption-policies.json", import.meta.url), "utf8"),
+) as { policies: PolicyRow[] };
+
 const governmentBanks = new Set([
   "nbe",
   "banque-misr",
@@ -96,6 +125,7 @@ const bankAliases: Record<string, string> = {
 };
 
 const allowedPayouts = new Set(["monthly", "quarterly", "semiannually", "annually", "at_maturity", "daily"]);
+const CURRENCIES = new Set(["EGP", "USD", "EUR", "GBP", "AED", "SAR", "QAR"]);
 
 const bankRows = bankFile.banks.map((bank) => ({
   id: bank.id,
@@ -104,6 +134,7 @@ const bankRows = bankFile.banks.map((bank) => ({
   foundedYear: bank.foundedYear ?? null,
   type: governmentBanks.has(bank.id) ? ("government" as const) : ("private" as const),
   active: bank.active,
+  importStartDateRule: bank.importStartDateRule ?? ("purchase_date" as const),
 }));
 
 await db
@@ -117,6 +148,7 @@ await db
       foundedYear: sql`excluded.founded_year`,
       type: sql`excluded."bankType"`,
       active: sql`excluded.active`,
+      importStartDateRule: sql`excluded.import_start_date_rule`,
     },
   });
 
@@ -279,4 +311,82 @@ if (rateRows.size > 0) {
   });
 }
 
-console.log(`Seeded ${bankRows.length} banks and ${rateRows.size} certificate rates.`);
+const allowedMethods = new Set(["rate_cut_pp", "profit_cut_pct", "recalc_rate", "upfront_fee_pct"]);
+const policyRows = new Map<string, typeof redemptionPolicies.$inferInsert>();
+
+for (const policy of policyFile.policies) {
+  if (!bankIdSet.has(policy.bankId) || !allowedMethods.has(policy.method)) {
+    console.warn(`Skipping redemption policy for unknown bank/method: ${policy.id}`);
+    continue;
+  }
+
+  const tiers =
+    policy.tiers ??
+    (policy.valuesBps ?? []).map((valueBps, index) => ({
+      fromMonth: index * 12,
+      toMonth: (index + 1) * 12,
+      valueBps,
+    }));
+
+  policyRows.set(policy.id, {
+    id: policy.id,
+    bankId: policy.bankId,
+    productPattern: policy.productPattern ?? null,
+    currency: policy.currency && CURRENCIES.has(policy.currency) ? policy.currency : null,
+    termMonths: policy.termMonths ?? null,
+    payout:
+      policy.payout && allowedPayouts.has(policy.payout)
+        ? (policy.payout as typeof redemptionPolicies.$inferInsert.payout)
+        : null,
+    rateType: policy.rateType ?? null,
+    effectiveFrom: policy.effectiveFrom ? new Date(`${policy.effectiveFrom}T00:00:00.000Z`) : null,
+    effectiveTo: policy.effectiveTo ? new Date(`${policy.effectiveTo}T00:00:00.000Z`) : null,
+    lockMonths: policy.lockMonths ?? 6,
+    method: policy.method,
+    tiers,
+    fixedRateBps: policy.fixedRateBps ?? null,
+    confidence: policy.confidence,
+    source: policy.source,
+    sourceUrl: policy.sourceUrl ?? null,
+    asOf: new Date(`${policy.asOf}T00:00:00.000Z`),
+    priority: policy.priority ?? 0,
+    notes: policy.notes ?? null,
+  });
+}
+
+if (policyRows.size > 0) {
+  const policyIds = [...policyRows.keys()];
+  await db.transaction(async (tx) => {
+    await tx.delete(redemptionPolicies).where(notInArray(redemptionPolicies.id, policyIds));
+    await tx
+      .insert(redemptionPolicies)
+      .values([...policyRows.values()])
+      .onConflictDoUpdate({
+        target: redemptionPolicies.id,
+        set: {
+          bankId: sql`excluded.bank_id`,
+          productPattern: sql`excluded.product_pattern`,
+          currency: sql`excluded.currency`,
+          termMonths: sql`excluded.term_months`,
+          payout: sql`excluded.payout`,
+          rateType: sql`excluded.rate_type`,
+          effectiveFrom: sql`excluded.effective_from`,
+          effectiveTo: sql`excluded.effective_to`,
+          lockMonths: sql`excluded.lock_months`,
+          method: sql`excluded.method`,
+          tiers: sql`excluded.tiers`,
+          fixedRateBps: sql`excluded.fixed_rate_bps`,
+          confidence: sql`excluded.confidence`,
+          source: sql`excluded.source`,
+          sourceUrl: sql`excluded.source_url`,
+          asOf: sql`excluded.as_of`,
+          priority: sql`excluded.priority`,
+          notes: sql`excluded.notes`,
+        },
+      });
+  });
+}
+
+console.log(
+  `Seeded ${bankRows.length} banks, ${rateRows.size} certificate rates, and ${policyRows.size} redemption policies.`,
+);

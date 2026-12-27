@@ -2,7 +2,13 @@
   "count": 45,
   "source": "https://en.wikipedia.org/wiki/List_of_banks_in_Egypt",
   "banks": [
-    { "id": "nbe", "name": "National Bank of Egypt", "shortName": "NBE", "active": true },
+    {
+      "id": "nbe",
+      "name": "National Bank of Egypt",
+      "shortName": "NBE",
+      "active": true,
+      "importStartDateRule": "next_business_day"
+    },
     { "id": "banque-misr", "name": "Banque Misr", "shortName": "BM", "active": true },
     { "id": "cib", "name": "Commercial International Bank", "shortName": "CIB", "active": true },
     { "id": "housing-development", "name": "Housing and Development Bank", "shortName": "HDB", "active": true },

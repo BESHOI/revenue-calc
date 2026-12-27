@@ -158,6 +158,21 @@ export const certRepository = {
     return row;
   },
 
+  setRedemptionForUser: async (
+    id: string,
+    userId: string,
+    data: { redemptionRateBps: number | null; redemptionQuotedAt: Date | null },
+    executor: DbExecutor = db,
+  ): Promise<CertSelect | undefined> => {
+    const [row] = await executor
+      .update(certs)
+      .set(data)
+      .where(and(eq(certs.id, id), eq(certs.userId, userId)))
+      .returning();
+
+    return row;
+  },
+
   deleteForUser: async (id: string, userId: string, executor: DbExecutor = db): Promise<string | undefined> => {
     const [row] = await executor
       .delete(certs)

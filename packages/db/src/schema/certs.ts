@@ -34,6 +34,8 @@ export const certs = pgTable("certs", {
   wasRenewed: boolean("was_renewed").notNull().default(false),
   bankId: text("bank_id").references(() => banks.id),
   rateBps: integer("rate_bps").notNull(),
+  redemptionRateBps: integer("redemption_rate_bps"),
+  redemptionQuotedAt: timestamp("redemption_quoted_at"),
   updatedAt: timestamp("updated_at")
     .defaultNow()
     .$onUpdate(() => new Date())
@@ -55,6 +57,8 @@ export const createCertSchema = createInsertSchema(certs, {
     updatedAt: true,
     matureAt: true,
     wasRenewed: true,
+    redemptionRateBps: true,
+    redemptionQuotedAt: true,
   })
   .extend({
     name: z.string().trim().min(1).max(120).optional(),
@@ -69,6 +73,12 @@ export const updateCertSchema = createCertSchema.extend({
   id: z.uuid(),
 });
 
+export const setCertRedemptionSchema = z.object({
+  id: z.uuid(),
+  redemptionRateBps: z.number().int().min(0).max(10_000).nullable(),
+  redemptionQuotedAt: z.date().nullable(),
+});
+
 export const deleteCertSchema = z.object({
   id: z.uuid(),
 });
@@ -79,6 +89,7 @@ export const deleteManyCertsSchema = z.object({
 
 export type CreateCertInput = z.infer<typeof createCertSchema>;
 export type UpdateCertInput = z.infer<typeof updateCertSchema>;
+export type SetCertRedemptionInput = z.infer<typeof setCertRedemptionSchema>;
 export type CertSelect = z.infer<typeof selectCertSchema>;
 
 export function certSnapshot(cert: CertSelect) {
@@ -95,5 +106,7 @@ export function certSnapshot(cert: CertSelect) {
     payout: cert.payout,
     renewable: cert.renewable,
     wasRenewed: cert.wasRenewed,
+    redemptionRateBps: cert.redemptionRateBps,
+    redemptionQuotedAt: cert.redemptionQuotedAt?.toISOString() ?? null,
   };
 }
