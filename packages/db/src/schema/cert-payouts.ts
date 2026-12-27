@@ -19,7 +19,7 @@ export const certPayouts = pgTable(
       .references(() => certs.id, { onDelete: "cascade" }),
     dueOn: date("due_on").notNull(),
     receivedAt: timestamp("received_at").defaultNow().notNull(),
-    amount: integer("amount").notNull(),
+    amountPiastres: integer("amount_piastres").notNull(),
     currency: currencyEnum("currency").notNull(),
     kind: payoutKindEnum("kind").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),

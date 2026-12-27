@@ -3,6 +3,7 @@ import { and, asc, eq, gt, gte, ilike, inArray, lte, or, sql } from "drizzle-orm
 import { db } from "../index";
 import type { DbExecutor } from "../index";
 import { banks } from "../schema/banks";
+import { certRateChanges } from "../schema/cert-rate-changes";
 import type { CertSelect } from "../schema/certs";
 import { certs } from "../schema/certs";
 
@@ -42,6 +43,7 @@ export const certRepository = {
     const pattern = search ? `%${search}%` : undefined;
     const numericPattern = search ? `%${search.replace(/[,\s%]/g, "")}%` : undefined;
     const conditions = [eq(certs.userId, userId)];
+    const currentRateSql = sql`coalesce((select ${certRateChanges.rateBps} from ${certRateChanges} where ${certRateChanges.certId} = ${certs.id} and ${certRateChanges.effectiveOn} <= current_date order by ${certRateChanges.effectiveOn} desc limit 1), ${certs.rateBps})`;
 
     // shortcut: leading-wildcard free-text scan; add a trigram index if certificate counts grow.
     if (pattern) {
@@ -52,8 +54,8 @@ export const certRepository = {
           ilike(banks.name, pattern),
           ilike(banks.shortName, pattern),
           sql`${certs.amount}::text ilike ${numericPattern}`,
-          sql`${certs.rateBps}::text ilike ${numericPattern}`,
-          sql`(${certs.rateBps}::numeric / 100)::text ilike ${numericPattern}`,
+          sql`${currentRateSql}::text ilike ${numericPattern}`,
+          sql`(${currentRateSql}::numeric / 100)::text ilike ${numericPattern}`,
           sql`${certs.termMonths}::text ilike ${numericPattern}`,
           sql`(${certs.termMonths}::numeric / 12)::text ilike ${numericPattern}`,
           sql`${certs.startedAt}::text ilike ${pattern}`,
@@ -70,8 +72,8 @@ export const certRepository = {
     if (filters?.renewable != null) conditions.push(eq(certs.renewable, filters.renewable));
     if (filters?.amountMin != null) conditions.push(gte(certs.amount, filters.amountMin));
     if (filters?.amountMax != null) conditions.push(lte(certs.amount, filters.amountMax));
-    if (filters?.rateMin != null) conditions.push(gte(certs.rateBps, Math.round(filters.rateMin * 100)));
-    if (filters?.rateMax != null) conditions.push(lte(certs.rateBps, Math.round(filters.rateMax * 100)));
+    if (filters?.rateMin != null) conditions.push(sql`${currentRateSql} >= ${Math.round(filters.rateMin * 100)}`);
+    if (filters?.rateMax != null) conditions.push(sql`${currentRateSql} <= ${Math.round(filters.rateMax * 100)}`);
     if (filters?.termMinMonths != null) conditions.push(gte(certs.termMonths, filters.termMinMonths));
     if (filters?.termMaxMonths != null) conditions.push(lte(certs.termMonths, filters.termMaxMonths));
 

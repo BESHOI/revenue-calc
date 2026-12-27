@@ -285,6 +285,9 @@ importers:
       '@revenue-calc/env':
         specifier: workspace:*
         version: link:../../packages/env
+      '@revenue-calc/finance':
+        specifier: workspace:*
+        version: link:../../packages/finance
       '@revenue-calc/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -403,6 +406,9 @@ importers:
       '@revenue-calc/env':
         specifier: workspace:*
         version: link:../env
+      '@revenue-calc/finance':
+        specifier: workspace:*
+        version: link:../finance
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -511,6 +517,12 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+
+  packages/finance:
+    devDependencies:
+      '@revenue-calc/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/ui:
     dependencies:

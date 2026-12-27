@@ -1,15 +1,19 @@
 import type { RouterClient } from "@orpc/server";
 import { ORPCError } from "@orpc/server";
 import { activityRepository } from "@revenue-calc/db/repositories/activity-events";
+import { bankHolidayRepository } from "@revenue-calc/db/repositories/bank-holidays";
 import { bankRepository } from "@revenue-calc/db/repositories/banks";
+import { certRateChangeRepository } from "@revenue-calc/db/repositories/cert-rate-changes";
 import { certRateRepository } from "@revenue-calc/db/repositories/cert-rates";
 import { certRepository } from "@revenue-calc/db/repositories/certs";
 import { feedbackRepository } from "@revenue-calc/db/repositories/feedback";
 import { redemptionPolicyRepository } from "@revenue-calc/db/repositories/redemption-policies";
 import { userBankRepository } from "@revenue-calc/db/repositories/user-banks";
 import { selectActivityEventSchema } from "@revenue-calc/db/schema/activity-events";
+import { selectBankHolidaySchema } from "@revenue-calc/db/schema/bank-holidays";
 import { selectBankSchema } from "@revenue-calc/db/schema/banks";
 import { payoutKindEnum, selectCertPayoutSchema } from "@revenue-calc/db/schema/cert-payouts";
+import { applyCertRateChangeSchema, selectCertRateChangeSchema } from "@revenue-calc/db/schema/cert-rate-changes";
 import { selectCertRateSchema } from "@revenue-calc/db/schema/cert-rates";
 import {
   createCertSchema,
@@ -42,6 +46,10 @@ const certFiltersSchema = z.object({
   termMaxMonths: z.number().int().min(1).max(600).optional(),
 });
 
+const selectCertWithChangesSchema = selectCertSchema.extend({
+  rateChanges: z.array(z.object({ effectiveOn: z.string(), rateBps: z.number().int() })),
+});
+
 function parseReportDate(value: string) {
   const [year = 0, month = 1, day = 1] = value.split("-").map(Number);
   return new Date(year, month - 1, day);
@@ -51,6 +59,9 @@ export const appRouter = {
   healthCheck: publicProcedure.handler(() => "OK"),
   banks: {
     list: publicProcedure.output(z.array(selectBankSchema)).handler(() => bankRepository.findAll()),
+  },
+  bankHolidays: {
+    list: protectedProcedure.output(z.array(selectBankHolidaySchema)).handler(() => bankHolidayRepository.findAll()),
   },
   userBanks: {
     list: protectedProcedure
@@ -124,7 +135,7 @@ export const appRouter = {
       .handler(({ input, context }) => certService.create(input, context.session.user.id)),
     get: protectedProcedure
       .input(z.object({ id: z.uuid() }))
-      .output(selectCertSchema)
+      .output(selectCertWithChangesSchema)
       .handler(({ input, context }) => certService.get(input.id, context.session.user.id)),
     list: protectedProcedure
       .input(
@@ -135,7 +146,7 @@ export const appRouter = {
           })
           .optional(),
       )
-      .output(z.array(selectCertSchema))
+      .output(z.array(selectCertWithChangesSchema))
       .handler(({ input, context }) => certService.list(context.session.user.id, input?.search, input?.filters)),
     upcomingPayouts: protectedProcedure
       .output(z.array(selectCertSchema))
@@ -152,6 +163,17 @@ export const appRouter = {
       .input(setCertRedemptionSchema)
       .output(selectCertSchema)
       .handler(({ input, context }) => certService.setRedemption(input, context.session.user.id)),
+    applyRateChange: protectedProcedure
+      .input(applyCertRateChangeSchema)
+      .output(z.object({ changed: z.number().int() }))
+      .handler(({ input, context }) => certService.applyRateChange(input, context.session.user.id)),
+    removeRateChange: protectedProcedure
+      .input(z.object({ id: z.uuid() }))
+      .output(z.object({ id: z.string() }))
+      .handler(({ input, context }) => certService.removeRateChange(input.id, context.session.user.id)),
+    rateChanges: protectedProcedure
+      .output(z.array(selectCertRateChangeSchema))
+      .handler(({ context }) => certRateChangeRepository.findByUser(context.session.user.id)),
     remove: protectedProcedure
       .input(deleteCertSchema)
       .output(z.object({ id: z.string() }))
@@ -171,11 +193,35 @@ export const appRouter = {
           certId: z.uuid(),
           dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
           kind: z.enum(payoutKindEnum.enumValues),
-          amount: z.number().int().min(0),
+          amountPiastres: z.number().int().min(0),
+          receivedOn: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .optional(),
         }),
       )
       .output(selectCertPayoutSchema)
       .handler(({ input, context }) => certService.markPayoutReceived(input, context.session.user.id)),
+    markMany: protectedProcedure
+      .input(
+        z
+          .array(
+            z.object({
+              certId: z.uuid(),
+              dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+              kind: z.enum(payoutKindEnum.enumValues),
+              amountPiastres: z.number().int().min(0),
+              receivedOn: z
+                .string()
+                .regex(/^\d{4}-\d{2}-\d{2}$/)
+                .optional(),
+            }),
+          )
+          .min(1)
+          .max(500),
+      )
+      .output(z.object({ created: z.array(selectCertPayoutSchema) }))
+      .handler(({ input, context }) => certService.markPayoutsReceived(input, context.session.user.id)),
     remove: protectedProcedure
       .input(z.object({ id: z.uuid() }))
       .output(z.object({ id: z.string() }))
@@ -204,13 +250,23 @@ export const appRouter = {
         }),
       )
       .handler(async ({ input, context }) => {
-        const [certs, banks] = await Promise.all([
+        const [certs, banks, holidays, rateChanges] = await Promise.all([
           certRepository.findAllByUser(context.session.user.id),
           bankRepository.findAll(),
+          bankHolidayRepository.findAll(),
+          certRateChangeRepository.findByUser(context.session.user.id),
         ]);
+        const changesByCert = new Map<string, { effectiveOn: string; rateBps: number }[]>();
+        for (const change of rateChanges) {
+          const list = changesByCert.get(change.certId) ?? [];
+          list.push({ effectiveOn: change.effectiveOn, rateBps: change.rateBps });
+          changesByCert.set(change.certId, list);
+        }
         const report = buildPayoutReport({
           certs,
           banks,
+          holidays: new Set(holidays.map((holiday) => holiday.date)),
+          changesByCert,
           from: parseReportDate(input.from),
           to: parseReportDate(input.to),
           format: input.format,

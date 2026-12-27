@@ -3,10 +3,13 @@ import { db } from "@revenue-calc/db";
 import type { DbExecutor } from "@revenue-calc/db";
 import { activityRepository } from "@revenue-calc/db/repositories/activity-events";
 import { certPayoutRepository } from "@revenue-calc/db/repositories/cert-payouts";
+import { certRateChangeRepository } from "@revenue-calc/db/repositories/cert-rate-changes";
 import type { CertFilters } from "@revenue-calc/db/repositories/certs";
 import { certRepository } from "@revenue-calc/db/repositories/certs";
+import type { CertRateChangeSelect } from "@revenue-calc/db/schema/cert-rate-changes";
 import type { CreateCertInput, SetCertRedemptionInput, UpdateCertInput } from "@revenue-calc/db/schema/certs";
 import { certSnapshot } from "@revenue-calc/db/schema/certs";
+import { dateKey } from "@revenue-calc/finance";
 import { addMonths } from "date-fns";
 
 import { UPCOMING_LIMIT, upcomingWindow } from "./window";
@@ -31,6 +34,16 @@ async function logCertificate(
     },
     executor,
   );
+}
+
+function withRateChanges<T extends { id: string; startedAt: Date }>(cert: T, changes: CertRateChangeSelect[]) {
+  return {
+    ...cert,
+    rateChanges: changes
+      .filter((change) => change.certId === cert.id)
+      .map((change) => ({ effectiveOn: change.effectiveOn, rateBps: change.rateBps }))
+      .sort((left, right) => left.effectiveOn.localeCompare(right.effectiveOn)),
+  };
 }
 
 export const certService = {
@@ -103,7 +116,8 @@ export const certService = {
   get: async (id: string, userId: string) => {
     const cert = await certRepository.findByIdForUser(id, userId);
     if (!cert) throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
-    return cert;
+    const changes = await certRateChangeRepository.findByCertIds([id]);
+    return withRateChanges(cert, changes);
   },
 
   update: async (input: UpdateCertInput, userId: string) => {
@@ -199,13 +213,79 @@ export const certService = {
     });
   },
 
-  list: async (userId: string, search?: string, filters?: CertFilters) =>
-    certRepository.findAllByUser(userId, search, filters),
+  list: async (userId: string, search?: string, filters?: CertFilters) => {
+    const [certs, changes] = await Promise.all([
+      certRepository.findAllByUser(userId, search, filters),
+      certRateChangeRepository.findByUser(userId),
+    ]);
+    return certs.map((cert) => withRateChanges(cert, changes));
+  },
+
+  applyRateChange: async (
+    input: {
+      certIds: string[];
+      effectiveOn: string;
+      rateBps: number;
+      note?: string | null;
+      sourceUrl?: string | null;
+    },
+    userId: string,
+  ) => {
+    return db.transaction(async (tx) => {
+      const certs = await certRepository.findManyByIdsForUser(input.certIds, userId, tx);
+      if (certs.length !== new Set(input.certIds).size) {
+        throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+      }
+      for (const cert of certs) {
+        const startKey = dateKey(cert.startedAt);
+        const matureKey = dateKey(cert.matureAt);
+        if (input.effectiveOn < startKey || input.effectiveOn >= matureKey) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Effective date must be between start and maturity for ${cert.name}`,
+          });
+        }
+      }
+      const rows = certs.map((cert) => ({
+        id: crypto.randomUUID(),
+        certId: cert.id,
+        effectiveOn: input.effectiveOn,
+        rateBps: input.rateBps,
+        note: input.note?.trim() || null,
+        sourceUrl: input.sourceUrl?.trim() || null,
+      }));
+      await certRateChangeRepository.upsertMany(rows, tx);
+      await activityRepository.logMany(
+        certs.map((cert) => ({
+          id: crypto.randomUUID(),
+          userId,
+          entityType: "certificate",
+          entityId: cert.id,
+          action: "rate_change",
+          before: certSnapshot(cert),
+          after: { ...certSnapshot(cert), rateBps: input.rateBps, effectiveOn: input.effectiveOn },
+        })),
+        tx,
+      );
+      return { changed: rows.length };
+    });
+  },
+
+  removeRateChange: async (id: string, userId: string) => {
+    const deletedId = await certRateChangeRepository.removeForUser(id, userId);
+    if (!deletedId) throw new ORPCError("NOT_FOUND", { message: "Rate change not found" });
+    return { id: deletedId };
+  },
 
   listPayouts: async (userId: string) => certPayoutRepository.findAllByUser(userId),
 
   markPayoutReceived: async (
-    input: { certId: string; dueOn: string; kind: "interest" | "maturity"; amount: number },
+    input: {
+      certId: string;
+      dueOn: string;
+      kind: "interest" | "maturity";
+      amountPiastres: number;
+      receivedOn?: string | null;
+    },
     userId: string,
   ) => {
     const cert = await certRepository.findByIdForUser(input.certId, userId);
@@ -216,7 +296,8 @@ export const certService = {
       userId,
       certId: cert.id,
       dueOn: input.dueOn,
-      amount: input.amount,
+      receivedAt: input.receivedOn ? new Date(`${input.receivedOn}T00:00:00.000Z`) : new Date(),
+      amountPiastres: input.amountPiastres,
       currency: cert.currency,
       kind: input.kind,
     });
@@ -225,6 +306,45 @@ export const certService = {
     const existing = await certPayoutRepository.findOne(cert.id, input.dueOn, input.kind);
     if (!existing) throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Could not record payout" });
     return existing;
+  },
+
+  markPayoutsReceived: async (
+    inputs: {
+      certId: string;
+      dueOn: string;
+      kind: "interest" | "maturity";
+      amountPiastres: number;
+      receivedOn?: string | null;
+    }[],
+    userId: string,
+  ) => {
+    const certs = await certRepository.findManyByIdsForUser([...new Set(inputs.map((input) => input.certId))], userId);
+    const certById = new Map(certs.map((cert) => [cert.id, cert]));
+    if (inputs.some((input) => !certById.has(input.certId))) {
+      throw new ORPCError("NOT_FOUND", { message: "Certificate not found" });
+    }
+
+    return db.transaction(async (tx) => {
+      const rows = [];
+      for (const input of inputs) {
+        const cert = certById.get(input.certId)!;
+        const created = await certPayoutRepository.create(
+          {
+            id: crypto.randomUUID(),
+            userId,
+            certId: cert.id,
+            dueOn: input.dueOn,
+            receivedAt: input.receivedOn ? new Date(`${input.receivedOn}T00:00:00.000Z`) : new Date(),
+            amountPiastres: input.amountPiastres,
+            currency: cert.currency,
+            kind: input.kind,
+          },
+          tx,
+        );
+        if (created) rows.push(created);
+      }
+      return { created: rows };
+    });
   },
 
   removePayout: async (id: string, userId: string) => {

@@ -1,5 +1,7 @@
 import type { BankSelect } from "@revenue-calc/db/schema/banks";
 import type { CertSelect } from "@revenue-calc/db/schema/certs";
+import type { RateChange } from "@revenue-calc/finance";
+import { piastresToEgp } from "@revenue-calc/finance";
 
 import type { PayoutReportRow } from "./payouts";
 import { buildPayoutReportRows } from "./payouts";
@@ -104,7 +106,7 @@ function summaryByCurrency(rows: PayoutReportRow[]): CurrencySummary[] {
         certificates: certs.size,
         payouts: currencyRows.length,
         principal: [...certs.values()].reduce((sum, amount) => sum + amount, 0),
-        interest: currencyRows.reduce((sum, row) => sum + row.amount, 0),
+        interest: currencyRows.reduce((sum, row) => sum + piastresToEgp(row.amountPiastres), 0),
       };
     });
 }
@@ -117,9 +119,9 @@ function toRowValues(rows: PayoutReportRow[], bankNames: Map<string, string>): R
     certificate: row.cert.name,
     bank: row.cert.bankId ? (bankNames.get(row.cert.bankId) ?? "") : "",
     currency: row.cert.currency,
-    interest: row.amount,
+    interest: piastresToEgp(row.amountPiastres),
     principal: row.cert.amount,
-    ratePercent: row.cert.rateBps / 100,
+    ratePercent: row.rateBps / 100,
     termMonths: row.cert.termMonths,
     matures: dateKey(row.cert.matureAt),
     payout: row.cert.payout,
@@ -152,17 +154,28 @@ function money(value: number) {
 export function buildPayoutReport({
   certs,
   banks,
+  holidays,
+  changesByCert,
   from,
   to,
   format,
 }: {
   certs: CertSelect[];
   banks: BankSelect[];
+  holidays?: ReadonlySet<string>;
+  changesByCert?: Map<string, RateChange[]>;
   from: Date;
   to: Date;
   format: ReportFormat;
 }): ReportFile {
-  const rows = buildPayoutReportRows(certs, from, to, new Map(banks.map((bank) => [bank.id, bank.payoutDateRule])));
+  const rows = buildPayoutReportRows(
+    certs,
+    from,
+    to,
+    new Map(banks.map((bank) => [bank.id, bank.payoutDateRule])),
+    holidays,
+    changesByCert,
+  );
   const bankNames = new Map(banks.map((bank) => [bank.id, bank.name]));
   const summary = summaryByCurrency(rows);
   const values = toRowValues(rows, bankNames);

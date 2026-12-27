@@ -13,6 +13,7 @@
     "@orpc/tanstack-query": "^1.14.12",
     "@revenue-calc/api": "workspace:*",
     "@revenue-calc/env": "workspace:*",
+    "@revenue-calc/finance": "workspace:*",
     "@revenue-calc/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-form": "^1.33.2",

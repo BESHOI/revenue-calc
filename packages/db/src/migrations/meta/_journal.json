@@ -71,6 +71,13 @@
       "when": 1798386434811,
       "tag": "0009_payout_date_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0010_holidays_and_rate_history",
+      "breakpoints": true
     }
   ]
 }

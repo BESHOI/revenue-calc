@@ -1,0 +1,14 @@
+{
+  "name": "@revenue-calc/finance",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    }
+  },
+  "devDependencies": {
+    "@revenue-calc/config": "workspace:*"
+  }
+}

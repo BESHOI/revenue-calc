@@ -10,6 +10,7 @@ dotenv.config({ path: fileURLToPath(new URL("../../../apps/server/.env", import.
 const { db } = await import("./index");
 const { HISTORICAL_RATE_SOURCE } = await import("./constants");
 const { banks } = await import("./schema/banks");
+const { bankHolidays } = await import("./schema/bank-holidays");
 const { certRates } = await import("./schema/cert-rates");
 const { redemptionPolicies } = await import("./schema/redemption-policies");
 
@@ -154,6 +155,43 @@ await db
       payoutDateRule: sql`excluded.payout_date_rule`,
     },
   });
+
+type HolidayRow = { date: string; name: string; sourceUrl?: string | null };
+const holidayFile = JSON.parse(readFileSync(new URL("../../../data/bank-holidays.json", import.meta.url), "utf8")) as {
+  holidays: HolidayRow[];
+};
+const holidayRows = holidayFile.holidays
+  .filter((holiday) => /^\d{4}-\d{2}-\d{2}$/.test(holiday.date))
+  .map((holiday) => ({
+    id: `holiday-${holiday.date}`,
+    date: holiday.date,
+    name: holiday.name,
+    sourceUrl: holiday.sourceUrl ?? null,
+  }));
+
+await db.transaction(async (tx) => {
+  if (holidayRows.length === 0) {
+    await tx.delete(bankHolidays);
+    return;
+  }
+  await tx.delete(bankHolidays).where(
+    notInArray(
+      bankHolidays.date,
+      holidayRows.map((holiday) => holiday.date),
+    ),
+  );
+  await tx
+    .insert(bankHolidays)
+    .values(holidayRows)
+    .onConflictDoUpdate({
+      target: bankHolidays.date,
+      set: {
+        name: sql`excluded.name`,
+        sourceUrl: sql`excluded.source_url`,
+        updatedAt: sql`now()`,
+      },
+    });
+});
 
 const bankIdByName = new Map(bankFile.banks.map((bank) => [bank.name, bank.id]));
 const bankIdSet = new Set(bankFile.banks.map((bank) => bank.id));
@@ -391,5 +429,5 @@ if (policyRows.size > 0) {
 }
 
 console.log(
-  `Seeded ${bankRows.length} banks, ${rateRows.size} certificate rates, and ${policyRows.size} redemption policies.`,
+  `Seeded ${bankRows.length} banks, ${rateRows.size} certificate rates, ${policyRows.size} redemption policies, and ${holidayRows.length} bank holidays.`,
 );

@@ -1,0 +1,60 @@
+{
+  "source": "CBE announcements / Presidency of Egypt national holidays",
+  "holidays": [
+    { "date": "2026-01-01", "name": "Banks' financial year-end", "sourceUrl": "https://www.cbe.org.eg/" },
+    {
+      "date": "2026-01-07",
+      "name": "Coptic Christmas",
+      "sourceUrl": "https://www.presidency.eg/en/مصر/العطلات-الرسمية"
+    },
+    { "date": "2026-01-29", "name": "Revolution and Police Day (observed)", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-03-19", "name": "Eid al-Fitr holiday", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-03-20", "name": "Eid al-Fitr holiday", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-03-21", "name": "Eid al-Fitr holiday", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-03-22", "name": "Eid al-Fitr holiday", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-03-23", "name": "Eid al-Fitr holiday", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-04-12", "name": "Coptic Easter", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-04-13", "name": "Sham El-Nessim", "sourceUrl": "https://www.presidency.eg/en/مصر/العطلات-الرسمية" },
+    {
+      "date": "2026-04-25",
+      "name": "Sinai Liberation Day",
+      "sourceUrl": "https://www.presidency.eg/en/مصر/العطلات-الرسمية"
+    },
+    { "date": "2026-05-07", "name": "Labour Day (observed)", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-05-26", "name": "Arafat Day", "sourceUrl": "https://english.ahram.org.eg/News/569302.aspx" },
+    {
+      "date": "2026-05-27",
+      "name": "Eid al-Adha holiday",
+      "sourceUrl": "https://english.ahram.org.eg/News/569302.aspx"
+    },
+    {
+      "date": "2026-05-28",
+      "name": "Eid al-Adha holiday",
+      "sourceUrl": "https://english.ahram.org.eg/News/569302.aspx"
+    },
+    {
+      "date": "2026-05-29",
+      "name": "Eid al-Adha holiday",
+      "sourceUrl": "https://english.ahram.org.eg/News/569302.aspx"
+    },
+    {
+      "date": "2026-05-30",
+      "name": "Eid al-Adha holiday",
+      "sourceUrl": "https://english.ahram.org.eg/News/569302.aspx"
+    },
+    {
+      "date": "2026-05-31",
+      "name": "Eid al-Adha holiday",
+      "sourceUrl": "https://english.ahram.org.eg/News/569302.aspx"
+    },
+    { "date": "2026-06-18", "name": "Islamic New Year (observed)", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-07-02", "name": "June 30 Revolution (observed)", "sourceUrl": "https://www.cbe.org.eg/" },
+    { "date": "2026-07-23", "name": "Revolution Day", "sourceUrl": "https://www.presidency.eg/en/مصر/العطلات-الرسمية" },
+    {
+      "date": "2026-08-27",
+      "name": "Prophet Muhammad's Birthday",
+      "sourceUrl": "https://sis.gov.eg/en/media-center/news/cbe-egypt-banks-to-close-august-27-on-prophet-s-birthday"
+    },
+    { "date": "2026-10-08", "name": "Armed Forces Day (observed)", "sourceUrl": "https://www.cbe.org.eg/" }
+  ]
+}
