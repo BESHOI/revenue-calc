@@ -60,6 +60,8 @@ import { toast } from "sonner";
 
 import { parseStatementFile } from "@/functions/parse-statement";
 import { bankDisplayName } from "@/lib/bank-names";
+import type { ImportStartDateRule } from "@/lib/break-switch";
+import { effectiveImportStartDate } from "@/lib/break-switch";
 import type { CertPayout } from "@/lib/cert-metrics";
 import { formatIsoDate } from "@/lib/date";
 import { historicalOffers } from "@/lib/historical-offers";
@@ -82,6 +84,8 @@ type PreviewCert = {
   amount: number;
   currency: StatementCurrency;
   startedAt: string;
+  statementStartedAt: string;
+  startDateEdited: boolean;
   rollover: boolean;
   ratePercent: string;
   termMonths: string;
@@ -234,6 +238,12 @@ function fillTerms(certs: PreviewCert[], bankId: string, offers: TermOffer[], re
   });
 }
 
+function applyBankStartDates(certs: PreviewCert[], rule?: ImportStartDateRule | null) {
+  return certs.map((cert) =>
+    cert.startDateEdited ? cert : { ...cert, startedAt: effectiveImportStartDate(cert.statementStartedAt, rule) },
+  );
+}
+
 function isValidCert(cert: PreviewCert) {
   const rate = Number(cert.ratePercent);
   const term = Number(cert.termMonths);
@@ -298,6 +308,7 @@ function RouteComponent() {
       current.map((cert, certIndex) => {
         if (certIndex !== index) return cert;
         const next = { ...cert, ...patch };
+        if (patch.startedAt !== undefined) next.startDateEdited = true;
         if (patch.termMonths !== undefined) next.termAuto = false;
         if (patch.ratePercent !== undefined && next.termAuto) {
           next.termMonths = "";
@@ -362,22 +373,29 @@ function RouteComponent() {
       setParsed(result);
       setCurrency(result.currency);
       const offers = ratesQuery.data ?? [];
-      const nextBankId = matchedBank?.id ?? (banks.length === 1 ? banks[0].id : bankId);
+      const nextBank =
+        matchedBank ?? banks.find((bank) => bank.id === bankId) ?? (banks.length === 1 ? (banks[0] ?? null) : null);
+      const nextBankId = nextBank?.id ?? "";
       setBankId(nextBankId);
-      const mapped = result.certificates.map((cert) => ({
-        include: duplicateFor(cert) === null,
-        name: cert.name,
-        amount: cert.amount,
-        currency: cert.currency,
-        startedAt: cert.startedAt,
-        rollover: cert.row.credit != null,
-        ratePercent: cert.rateBps == null ? "" : String(cert.rateBps / 100),
-        termMonths: cert.termMonths == null ? "" : String(cert.termMonths),
-        payout: cert.payout ?? "monthly",
-        renewable: true,
-        termAuto: false,
-        warnings: cert.warnings,
-      }));
+      const mapped = result.certificates.map((cert) => {
+        const startedAt = effectiveImportStartDate(cert.startedAt, nextBank?.importStartDateRule);
+        return {
+          include: duplicateFor({ ...cert, startedAt }) === null,
+          name: cert.name,
+          amount: cert.amount,
+          currency: cert.currency,
+          startedAt,
+          statementStartedAt: cert.startedAt,
+          startDateEdited: false,
+          rollover: cert.row.credit != null,
+          ratePercent: cert.rateBps == null ? "" : String(cert.rateBps / 100),
+          termMonths: cert.termMonths == null ? "" : String(cert.termMonths),
+          payout: cert.payout ?? "monthly",
+          renewable: true,
+          termAuto: false,
+          warnings: cert.warnings,
+        };
+      });
       setPreview(fillTerms(mapped, nextBankId, offers));
 
       if (import.meta.env.DEV) {
@@ -519,7 +537,14 @@ function RouteComponent() {
                   onValueChange={(bank) => {
                     const nextBankId = bank?.id ?? "";
                     setBankId(nextBankId);
-                    setPreview((current) => fillTerms(current, nextBankId, ratesQuery.data ?? [], true));
+                    setPreview((current) =>
+                      fillTerms(
+                        applyBankStartDates(current, bank?.importStartDateRule),
+                        nextBankId,
+                        ratesQuery.data ?? [],
+                        true,
+                      ),
+                    );
                   }}
                   isItemEqualToValue={(item, value) => item.id === value.id}
                   itemToStringLabel={(bank) => bankDisplayName(bank, locale)}
@@ -605,6 +630,9 @@ function RouteComponent() {
                 : ""}
               {m.import_found({ rows: parsed.rows.length, certs: parsed.certificates.length })}
             </p>
+          )}
+          {parsed && preview.length > 0 && selectedBank?.importStartDateRule === "next_business_day" && (
+            <p className="text-muted-foreground text-xs">{m.import_start_date_note()}</p>
           )}
         </CardContent>
       </Card>

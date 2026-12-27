@@ -606,6 +606,7 @@
   "redeem_save_failed": "Could not save redemption quote",
   "redeem_clear_failed": "Could not clear redemption quote",
   "redeem_no_policy": "This product's early-redemption rule is not in the app yet. Enter its redemption quote to calculate a break.",
+  "import_start_date_note": "This bank starts certificates on the next business day after purchase; the date is adjusted automatically and can still be edited.",
   "switch_verify_quote_note": "Estimated result suggests switching; verify with a bank redemption quote before acting.",
   "dash_switch_empty_title": "No switch opportunities right now",
   "redeem_how_to_title": "How to get the redemption amount",
