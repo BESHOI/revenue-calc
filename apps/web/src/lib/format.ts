@@ -22,6 +22,14 @@ export function formatRateType(value: string) {
   }
 }
 
+function rateFormatter(locale: string, maximumFractionDigits: number) {
+  return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { maximumFractionDigits });
+}
+
+export function formatPercentBps(bps: number, locale = "en") {
+  return `${rateFormatter(locale, 2).format(bps / 100)}%`;
+}
+
 type OfferRate = {
   rateBps: number;
   rateY1Bps?: number | null;
@@ -31,13 +39,13 @@ type OfferRate = {
 
 export function formatOfferRate(offer: OfferRate, locale = "en") {
   const tiers = [offer.rateY1Bps, offer.rateY2Bps, offer.rateY3Bps];
-  const formatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { maximumFractionDigits: 3 });
 
   if (tiers.every((rate): rate is number => rate != null)) {
+    const formatter = rateFormatter(locale, 3);
     return tiers.map((rate) => `${formatter.format(rate / 100)}%`).join(" → ");
   }
 
-  return `${formatter.format(offer.rateBps / 100)}%`;
+  return formatPercentBps(offer.rateBps, locale);
 }
 
 export function shortCertificateName(name: string) {
