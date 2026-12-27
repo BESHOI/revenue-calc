@@ -23,6 +23,10 @@ export function expectedRevenue(cert: CertMetricsInput) {
   return (cert.amount * cert.rateBps * cert.termMonths) / 10_000 / 12;
 }
 
+function monthlyAccrual(cert: CertMetricsInput) {
+  return (cert.amount * cert.rateBps) / 10_000 / 12;
+}
+
 export function startOfDay(date = new Date()) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
@@ -52,19 +56,49 @@ export function localDayCount(from: Date, toExclusive: Date) {
   return Math.max(0, dateKeyDay(toExclusive) - dateKeyDay(from));
 }
 
+function activeRange(cert: CertMetricsInput, from: Date, toExclusive: Date) {
+  const start = startOfDay(localDateKey(from) > localDateKey(cert.startedAt) ? from : cert.startedAt);
+  const end = startOfDay(localDateKey(toExclusive) < localDateKey(cert.matureAt) ? toExclusive : cert.matureAt);
+  return { start, end };
+}
+
 function activeDays(cert: CertMetricsInput, from: Date, toExclusive: Date) {
-  const start = localDateKey(from) > localDateKey(cert.startedAt) ? from : cert.startedAt;
-  const end = localDateKey(toExclusive) < localDateKey(cert.matureAt) ? toExclusive : cert.matureAt;
+  const { start, end } = activeRange(cert, from, toExclusive);
   return localDayCount(start, end);
+}
+
+function accruedForCert(cert: CertMetricsInput, from: Date, toExclusive: Date) {
+  const { start, end } = activeRange(cert, from, toExclusive);
+  const days = localDayCount(start, end);
+  if (days <= 0) return 0;
+  if (cert.payout === "daily") return dailyEarnings(cert) * days;
+
+  const monthly = monthlyAccrual(cert);
+  let total = 0;
+  let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+
+  while (cursor.getTime() < end.getTime()) {
+    const year = cursor.getFullYear();
+    const month = cursor.getMonth();
+    const monthStart = new Date(year, month, 1);
+    const monthEnd = new Date(year, month + 1, 1);
+    const segmentStart = start.getTime() > monthStart.getTime() ? start : monthStart;
+    const segmentEnd = end.getTime() < monthEnd.getTime() ? end : monthEnd;
+    const segmentDays = localDayCount(segmentStart, segmentEnd);
+    if (segmentDays > 0) total += (monthly * segmentDays) / new Date(year, month + 1, 0).getDate();
+    cursor = monthEnd;
+  }
+
+  return total;
 }
 
 export function accruedByCurrency(certs: CertMetricsInput[], from: Date, toExclusive: Date) {
   const totals = new Map<string, number>();
 
   for (const cert of certs) {
-    const days = activeDays(cert, from, toExclusive);
-    if (days <= 0) continue;
-    totals.set(cert.currency, (totals.get(cert.currency) ?? 0) + dailyEarnings(cert) * days);
+    const accrued = accruedForCert(cert, from, toExclusive);
+    if (accrued <= 0) continue;
+    totals.set(cert.currency, (totals.get(cert.currency) ?? 0) + accrued);
   }
 
   return totals;
