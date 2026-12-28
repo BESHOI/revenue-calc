@@ -31,6 +31,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@revenue-calc/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@revenue-calc/ui/components/dropdown-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@revenue-calc/ui/components/empty";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@revenue-calc/ui/components/field";
 import { Input } from "@revenue-calc/ui/components/input";
@@ -65,10 +71,13 @@ import {
   CalendarIcon,
   DownloadIcon,
   FileTextIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
   PlusIcon,
   PrinterIcon,
   SearchIcon,
   SlidersHorizontalIcon,
+  Trash2Icon,
   UploadIcon,
   XIcon,
 } from "lucide-react";
@@ -1165,22 +1174,38 @@ function RouteComponent() {
                           {cert.renewable ? m.common_yes() : m.common_no()}
                         </TableCell>
                         <TableCell>
-                          <div className="flex justify-start gap-2">
+                          <div className="flex items-center gap-2">
                             <Button type="button" size="sm" variant="ghost" onClick={() => setSwitchTarget(cert)}>
                               {m.certs_switch()}
                             </Button>
-                            <Button type="button" size="sm" variant="ghost" onClick={() => openForm(cert)}>
-                              {m.common_edit()}
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="destructive"
-                              disabled={deleteCert.isPending}
-                              onClick={() => setDeleteTarget(cert)}
-                            >
-                              {m.common_delete()}
-                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    type="button"
+                                    size="icon-sm"
+                                    variant="ghost"
+                                    aria-label={m.certs_col_actions()}
+                                  />
+                                }
+                              >
+                                <MoreHorizontalIcon />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => openForm(cert)}>
+                                  <PencilIcon />
+                                  {m.common_edit()}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  disabled={deleteCert.isPending}
+                                  onClick={() => setDeleteTarget(cert)}
+                                >
+                                  <Trash2Icon />
+                                  {m.common_delete()}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </TableCell>
                       </TableRow>
