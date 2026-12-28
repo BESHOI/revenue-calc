@@ -33,6 +33,7 @@
     "db:studio": "turbo run db:studio -F @revenue-calc/db --",
     "db:generate": "turbo run db:generate -F @revenue-calc/db --",
     "db:migrate": "turbo run db:migrate -F @revenue-calc/db --",
+    "db:seed": "turbo run db:seed -F @revenue-calc/db --",
     "db:start": "docker compose up -d postgres",
     "db:watch": "docker compose up postgres",
     "db:stop": "docker compose stop postgres",

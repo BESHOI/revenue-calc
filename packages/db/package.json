@@ -10,11 +10,13 @@
     }
   },
   "scripts": {
+    "dev": "drizzle-kit studio",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:migrate:deploy": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx src/seed.ts"
   },
   "dependencies": {
     "@revenue-calc/env": "workspace:*",
@@ -28,6 +30,7 @@
     "@revenue-calc/config": "workspace:*",
     "@types/pg": "^8.20.0",
     "drizzle-kit": "^0.31.10",
+    "tsx": "^4.23.1",
     "typescript": "catalog:"
   }
 }
