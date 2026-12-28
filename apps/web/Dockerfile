@@ -3,7 +3,7 @@ RUN npm install -g pnpm@11
 WORKDIR /app
 
 COPY . .
-RUN --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
+RUN --mount=type=cache,id=s/c872a354-d9cc-42f3-a276-d6b2275954e9-/pnpm-store,target=/pnpm-store pnpm install --store-dir /pnpm-store
 
 ARG VITE_SERVER_URL
 ENV VITE_SERVER_URL=${VITE_SERVER_URL}
