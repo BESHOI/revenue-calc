@@ -296,10 +296,11 @@ function certificateIdMatches(name: string, statementId: string | null) {
     return false;
   }
   const trimmed = name.trim();
-  if (/^\d+$/.test(trimmed)) {
-    return statementId.endsWith(trimmed);
+  if (trimmed.includes(statementId)) {
+    return true;
   }
-  return trimmed.includes(statementId);
+  const suffix = trimmed.match(/(\d+)$/)?.[1];
+  return Boolean(suffix) && statementId.endsWith(suffix ?? "");
 }
 
 function matchPayoutCandidates(
