@@ -93,7 +93,8 @@ const TERM_DEPOSIT_RE = /\b(term deposit|fixed deposit|certificate of deposit)\b
 const INTEREST_RE = /\b(interest|return|profit|coupon|عائد|فائدة|أرباح|ارباح)\b/i;
 const MATURITY_RE = /\b(maturity|matured|redemption|redeem|rollover|rolled over|استرداد|استحقاق)\b/i;
 const ROLLOVER_RE = /\b(rollover|rolled over)\b/i;
-const CREDIT_HINT_RE = /\b(deposit|credit|interest|salary|refund|received|in|عائد|فائدة|إيداع|ايداع|راتب)\b/i;
+const CREDIT_HINT_RE = /\b(deposit|credit|interest|salary|refund|received|incoming|in|عائد|فائدة|إيداع|ايداع|راتب)\b/i;
+const CREDIT_CARD_PAYMENT_RE = /\bcredit card payment\b/i;
 const CONTINUATION_RE =
   /^(?:interest|purchase|rollover|maturity|renewal|profit|return|عائد|فائدة|شراء|تجديد|استحقاق)\b|%|\b\d+\s*(?:months?|years?|شهور|أشهر|اشهر|سنوات|سنة)\b/i;
 
@@ -329,7 +330,7 @@ function classifyAmounts(
     if (delta !== null && delta !== undefined && Math.abs(delta + amount) < 0.01) {
       return { debit: amount, credit: null, balance };
     }
-    if (TERM_DEPOSIT_RE.test(description)) {
+    if (TERM_DEPOSIT_RE.test(description) || CREDIT_CARD_PAYMENT_RE.test(description)) {
       return { debit: amount, credit: null, balance };
     }
     if (CREDIT_HINT_RE.test(description)) {
@@ -365,9 +366,53 @@ function mergeContinuations(lines: Array<string>) {
   return merged;
 }
 
-function parseRows(lines: Array<string>, amountColumns: number, openingBalance: number | null, order: DateOrder) {
-  const rows: Array<ParsedStatementRow> = [];
+type RawStatementRow = {
+  date: string;
+  valueDate: string | null;
+  description: string;
+  numbers: Array<number>;
+  raw: string;
+};
+
+function balanceContinuity(rows: Array<RawStatementRow>, openingBalance: number | null) {
   let previousBalance = openingBalance;
+  let matches = 0;
+
+  for (const row of rows) {
+    if (row.numbers.length !== 2) {
+      previousBalance = row.numbers.at(-1) ?? previousBalance;
+      continue;
+    }
+    const [amount, balance] = row.numbers;
+    if (
+      previousBalance !== null &&
+      previousBalance !== undefined &&
+      amount !== undefined &&
+      balance !== undefined &&
+      (Math.abs(balance - previousBalance - amount) < 0.01 || Math.abs(balance - previousBalance + amount) < 0.01)
+    ) {
+      matches += 1;
+    }
+    previousBalance = balance ?? previousBalance;
+  }
+
+  return matches;
+}
+
+function isDescendingStatement(rows: Array<RawStatementRow>, openingBalance: number | null) {
+  const first = rows[0];
+  const last = rows.at(-1);
+  if (!first || !last) {
+    return false;
+  }
+  if (first.date !== last.date) {
+    return first.date > last.date;
+  }
+  return balanceContinuity([...rows].reverse(), openingBalance) > balanceContinuity(rows, openingBalance);
+}
+
+function parseRows(lines: Array<string>, amountColumns: number, openingBalance: number | null, order: DateOrder) {
+  const entries: Array<RawStatementRow> = [];
 
   for (const rawLine of lines) {
     const line = toAsciiDigits(rawLine).trim();
@@ -377,7 +422,7 @@ function parseRows(lines: Array<string>, amountColumns: number, openingBalance: 
 
     const match = line.match(ROW_RE);
     if (!match) {
-      const previous = rows.at(-1);
+      const previous = entries.at(-1);
       if (previous && CONTINUATION_RE.test(line)) {
         previous.description = `${previous.description} ${line}`.trim();
         previous.raw = `${previous.raw} ${line}`.trim();
@@ -408,24 +453,34 @@ function parseRows(lines: Array<string>, amountColumns: number, openingBalance: 
     }
 
     const description = cleanDescription(padded.slice(0, padded.length - tailMatch[0].length));
-    const amounts = classifyAmounts(numbers, amountColumns, previousBalance, description);
+    entries.push({ date, valueDate, description, numbers, raw: rawLine.trim() });
+  }
 
-    rows.push({
-      date,
-      valueDate,
-      description,
+  const ordered = isDescendingStatement(entries, openingBalance) ? [...entries].reverse() : entries;
+  let previousBalance = openingBalance;
+  const parsedByEntry = new Map<RawStatementRow, ParsedStatementRow>();
+
+  // Statements like NBE's list newest transactions first; classify against the chronological balance chain.
+  for (const entry of ordered) {
+    const amounts = classifyAmounts(entry.numbers, amountColumns, previousBalance, entry.description);
+    parsedByEntry.set(entry, {
+      date: entry.date,
+      valueDate: entry.valueDate,
+      description: entry.description,
       debit: amounts.debit,
       credit: amounts.credit,
       balance: amounts.balance,
-      raw: rawLine.trim(),
+      raw: entry.raw,
     });
-
     if (amounts.balance !== null && amounts.balance !== undefined) {
       previousBalance = amounts.balance;
     }
   }
 
-  return rows;
+  return entries.flatMap((entry) => {
+    const row = parsedByEntry.get(entry);
+    return row ? [row] : [];
+  });
 }
 
 function parseRateBps(description: string): number | null {
@@ -621,7 +676,7 @@ function toCertificates(rows: Array<ParsedStatementRow>, currency: StatementCurr
       name: row.description.slice(0, 120),
       amount,
       currency,
-      startedAt: row.date,
+      startedAt: row.valueDate ?? row.date,
       rateBps,
       termMonths,
       payout,
@@ -674,6 +729,7 @@ export type ParsedPayoutCandidate = {
   amount: number;
   date: string;
   description: string;
+  certificateId: string | null;
 };
 
 export function parsePayoutCandidates(rows: Array<ParsedStatementRow>): Array<ParsedPayoutCandidate> {
@@ -686,9 +742,23 @@ export function parsePayoutCandidates(rows: Array<ParsedStatementRow>): Array<Pa
       continue;
     }
     if (INTEREST_RE.test(row.description)) {
-      candidates.push({ row, kind: "interest", amount: row.credit, date: row.date, description: row.description });
+      candidates.push({
+        row,
+        kind: "interest",
+        amount: row.credit,
+        date: row.date,
+        description: row.description,
+        certificateId: certificateId(row.description),
+      });
     } else if (MATURITY_RE.test(row.description)) {
-      candidates.push({ row, kind: "maturity", amount: row.credit, date: row.date, description: row.description });
+      candidates.push({
+        row,
+        kind: "maturity",
+        amount: row.credit,
+        date: row.date,
+        description: row.description,
+        certificateId: certificateId(row.description),
+      });
     }
   }
   return candidates;

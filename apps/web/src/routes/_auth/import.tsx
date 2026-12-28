@@ -70,7 +70,7 @@ import { historicalOffers } from "@/lib/historical-offers";
 import { findHistoricalTerm } from "@/lib/historical-term";
 import { duplicateKind } from "@/lib/import-duplicates";
 import { MAX_PDF_BYTES, MAX_PDF_MB } from "@/lib/import-limits";
-import type { ParsedStatement, StatementCurrency } from "@/lib/statement-parser";
+import type { ParsedPayoutCandidate, ParsedStatement, StatementCurrency } from "@/lib/statement-parser";
 import { parsePayoutCandidates, statementCurrencies } from "@/lib/statement-parser";
 import { m } from "@/paraglide/messages";
 import { getLocale, getTextDirection } from "@/paraglide/runtime";
@@ -291,6 +291,76 @@ function isValidCert(cert: PreviewCert) {
   );
 }
 
+function certificateIdMatches(name: string, statementId: string | null) {
+  if (!statementId) {
+    return false;
+  }
+  const trimmed = name.trim();
+  if (/^\d+$/.test(trimmed)) {
+    return statementId.endsWith(trimmed);
+  }
+  return trimmed.includes(statementId);
+}
+
+function matchPayoutCandidates(
+  candidates: Array<ParsedPayoutCandidate>,
+  payouts: Array<UpcomingPayout>,
+  certs: Array<{ id: string; name: string }>,
+  currency: StatementCurrency,
+) {
+  const options = candidates
+    .flatMap((candidate, index) => {
+      const candidateDate = new Date(`${candidate.date}T00:00:00`);
+      const creditPiastres = egpToPiastres(candidate.amount);
+      const matchingCertIds = candidate.certificateId
+        ? new Set(certs.flatMap((cert) => (certificateIdMatches(cert.name, candidate.certificateId) ? [cert.id] : [])))
+        : new Set<string>();
+      const pool =
+        matchingCertIds.size > 0 ? payouts.filter((payout) => payout.id && matchingCertIds.has(payout.id)) : payouts;
+
+      return pool.flatMap((payout) => {
+        if (!payout.id || payout.kind !== candidate.kind || payout.currency !== currency) {
+          return [];
+        }
+        const dateDiff = Math.abs(payout.date.getTime() - candidateDate.getTime()) / 86_400_000;
+        const amountDiff = Math.abs(payout.amountPiastres - creditPiastres);
+        const valid =
+          dateDiff <= 15 && (candidate.kind === "maturity" || amountDiff <= Math.max(500, creditPiastres * 0.05));
+        return valid
+          ? [
+              {
+                index,
+                payout,
+                dateDiff,
+                amountDiff,
+                idMatch: matchingCertIds.has(payout.id),
+                score: amountDiff * 100 + dateDiff,
+              },
+            ]
+          : [];
+      });
+    })
+    .sort(
+      (left, right) =>
+        Number(right.idMatch) - Number(left.idMatch) || left.score - right.score || left.index - right.index,
+    );
+
+  const used = new Set<string>();
+  const matches = new Map<number, (typeof options)[number]>();
+  for (const option of options) {
+    if (matches.has(option.index) || !option.payout.id) {
+      continue;
+    }
+    const key = `${option.payout.id}:${localDateKey(option.payout.date)}:${option.payout.kind}`;
+    if (used.has(key)) {
+      continue;
+    }
+    used.add(key);
+    matches.set(option.index, option);
+  }
+  return matches;
+}
+
 function RouteComponent() {
   const navigate = useNavigate();
   const locale = getLocale();
@@ -363,28 +433,17 @@ function RouteComponent() {
     const matchedCerts = bankId ? payoutCerts.filter((cert) => cert.bankId === bankId) : payoutCerts;
     return upcomingPayouts(matchedCerts, from, to, holidays);
   })();
+  const candidateMatches = matchPayoutCandidates(payoutCandidates, scheduledForMatch, existingCerts, currency);
   const candidateRows = payoutCandidates.map((candidate, index) => {
-    const candidateDate = new Date(`${candidate.date}T00:00:00`);
     const creditPiastres = egpToPiastres(candidate.amount);
-    const matches = scheduledForMatch
-      .filter((payout) => payout.id && payout.kind === candidate.kind && payout.currency === currency)
-      .flatMap((payout) => {
-        const dateDiff = Math.abs(payout.date.getTime() - candidateDate.getTime()) / 86_400_000;
-        const amountDiff = Math.abs(payout.amountPiastres - creditPiastres);
-        const match = { payout, dateDiff, amountDiff, score: dateDiff * 1_000_000 + amountDiff };
-        return match.dateDiff <= 15 &&
-          (candidate.kind === "maturity" || match.amountDiff <= Math.max(50_000, creditPiastres * 0.05))
-          ? [match]
-          : [];
-      })
-      .sort((left, right) => left.score - right.score)[0];
-    const matchedCert = matches?.payout.id ? existingCerts.find((cert) => cert.id === matches.payout.id) : null;
+    const match = candidateMatches.get(index);
+    const matchedCert = match?.payout.id ? existingCerts.find((cert) => cert.id === match.payout.id) : null;
     const actualPiastres =
       candidate.kind === "maturity" && matchedCert && creditPiastres > matchedCert.amount * 100
         ? creditPiastres - matchedCert.amount * 100
         : creditPiastres;
-    const selected = Boolean(matches?.payout.id) && !excludedCandidates.has(index);
-    return { candidate, index, match: matches, actualPiastres, selected };
+    const selected = Boolean(match?.payout.id) && !excludedCandidates.has(index);
+    return { candidate, index, match, actualPiastres, selected };
   });
   const selectedCandidates = candidateRows.filter((row) => row.selected && row.match?.payout.id);
 

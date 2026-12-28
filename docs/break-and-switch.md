@@ -66,7 +66,7 @@ monthly: 1 month   quarterly: 3 months   semiannually: 6 months   annually: 12 m
   - `calendar_day` (default): no adjustment.
   - `next_business_day`: Friday, Saturday, and stored CBE bank holidays move to the next business day. NBE is seeded with `next_business_day`.
 - The rule applies to dashboard due/upcoming payouts, Activity, and payout reports, including `at_maturity`.
-- The import start date uses the separate `banks.import_start_date_rule`; NBE is also `next_business_day`.
+- The import start date uses the statement's value date (not transaction/posting date), then applies the separate `banks.import_start_date_rule`; NBE is also `next_business_day`.
 
 ### Bank holiday calendar
 
@@ -78,7 +78,7 @@ monthly: 1 month   quarterly: 3 months   semiannually: 6 months   annually: 12 m
 
 - Activity can mark a scheduled payout received, edit the received amount/date, or remove the record.
 - Dashboard payout cards use the actual amount when a matching actual payout exists, otherwise the scheduled rounded amount. The upcoming list excludes payouts already recorded as received.
-- Statement import detects interest/maturity credits, suggests a matching scheduled payout by date/amount within the selected bank, and records only confirmed selections.
+- Statement import detects interest/maturity credits, suggests a matching scheduled payout by certificate ID when present and otherwise by amount/date within the selected bank, and records only confirmed selections.
 - Maturity statement credits include principal: the app records the interest portion (`credit − principal`) when the principal is greater than the credit.
 - Accrual/growth cards remain accrual-based; actual payouts affect cash payout views, not accrual.
 
