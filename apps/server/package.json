@@ -5,7 +5,7 @@
   "scripts": {
     "paraglide": "paraglide-js compile --project ../../project.inlang --outdir ./src/paraglide --emit-ts-declarations --strategy cookie preferredLanguage baseLocale",
     "build": "pnpm paraglide && tsdown",
-    "check-types": "tsrs --noEmit --fast",
+    "check-types": "pnpm paraglide && tsrs --noEmit --fast",
     "compile": "bun build --compile --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "pnpm paraglide && tsx watch src/index.ts",
     "start": "node dist/index.mjs"
