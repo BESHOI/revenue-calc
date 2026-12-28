@@ -55,7 +55,7 @@ function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => voi
         const { error } = await authClient.signIn.magicLink({
           email: value.email,
           name: derived,
-          callbackURL: "/dashboard",
+          callbackURL: new URL("/dashboard", window.location.origin).toString(),
         });
         if (error) {
           toast.error(error.message || m.auth_failed_send());

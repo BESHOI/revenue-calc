@@ -43,7 +43,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
         const { error } = await authClient.signIn.magicLink({
           email: value.email,
           name: nameToSend,
-          callbackURL: "/dashboard",
+          callbackURL: new URL("/dashboard", window.location.origin).toString(),
         });
         if (error) {
           toast.error(error.message || m.auth_failed_send());

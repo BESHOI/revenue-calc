@@ -15,6 +15,8 @@ import type { BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink } from "better-auth/plugins";
 
+import { magicLinkEmail } from "./emails/magic-link";
+
 export function createAuth() {
   const db = createDb();
 
@@ -59,12 +61,38 @@ export function createAuth() {
       // keeps the stable `code`; only `message` is localized.
       i18nPlugin,
       magicLink({
-        // url is built from env.BETTER_AUTH_URL (http://localhost:3000) -> http://localhost:3000/api/auth/magic-link/verify?token=...
-        sendMagicLink: async ({ email, url, token }) => {
-          // dev: just log. prod: replace with email provider using env var
-          console.log(`[magic-link] to=${email} url=${url} token=${token} baseURL=${env.BETTER_AUTH_URL}`);
-          // example prod:
-          // await fetch(`${env.BETTER_AUTH_URL}/send-email`, { method:"POST", body:JSON.stringify({to:email, html:`<a href="${url}">Login</a>`}) })
+        // url is built from env.BETTER_AUTH_URL -> /api/auth/magic-link/verify?token=...
+        sendMagicLink: async ({ email, url }) => {
+          if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+            if (env.NODE_ENV !== "development") {
+              throw new Error("Magic link email is not configured (RESEND_API_KEY / EMAIL_FROM)");
+            }
+            console.info(`[magic-link] to=${email} url=${url}`);
+            return;
+          }
+
+          const { subject, html, text } = magicLinkEmail(url);
+          const response = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${env.RESEND_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              from: env.EMAIL_FROM,
+              to: email,
+              subject,
+              text,
+              html,
+            }),
+            signal: AbortSignal.timeout(10_000),
+          });
+
+          if (!response.ok) {
+            const detail = (await response.text().catch(() => "")).trim().slice(0, 500);
+            console.error(`[magic-link] Resend error ${response.status} for ${email}${detail ? `: ${detail}` : ""}`);
+            throw new Error("Failed to send magic link email");
+          }
         },
       }),
     ],
