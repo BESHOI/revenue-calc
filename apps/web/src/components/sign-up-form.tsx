@@ -15,7 +15,7 @@ import Loader from "./loader";
 export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () => void }) {
   const navigate = useNavigate({ from: "/" });
   const { isPending } = authClient.useSession();
-  const [mode, setMode] = useState<"magic" | "password">("magic");
+  const [mode, setMode] = useState<"magic" | "password">("password");
 
   const form = useForm({
     defaultValues: { name: "", email: "", password: "" },

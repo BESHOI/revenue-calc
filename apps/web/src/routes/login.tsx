@@ -34,7 +34,7 @@ function RouteComponent() {
 
 function MagicOrPasswordForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"magic" | "password">("magic");
+  const [mode, setMode] = useState<"magic" | "password">("password");
 
   const form = useForm({
     defaultValues: { email: "", password: "" },
