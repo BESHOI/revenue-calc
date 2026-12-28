@@ -21,8 +21,8 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@r
 import { Skeleton } from "@revenue-calc/ui/components/skeleton";
 import { Spinner } from "@revenue-calc/ui/components/spinner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AlertCircleIcon, ArrowLeftIcon, FileTextIcon, PencilIcon, Trash2Icon, TrendingUpIcon } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { AlertCircleIcon, FileTextIcon, PencilIcon, Trash2Icon, TrendingUpIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -141,10 +141,6 @@ function RouteComponent() {
           <EmptyTitle>{m.cert_detail_not_found()}</EmptyTitle>
           <EmptyDescription>{m.cert_detail_not_found_desc()}</EmptyDescription>
         </EmptyHeader>
-        <Button size="sm" variant="outline" nativeButton={false} render={<Link to="/certificates" />}>
-          <ArrowLeftIcon data-icon="inline-start" />
-          {m.cert_detail_back()}
-        </Button>
       </Empty>
     );
   }
@@ -217,10 +213,6 @@ function RouteComponent() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/certificates" />}>
-            <ArrowLeftIcon data-icon="inline-start" />
-            {m.cert_detail_back()}
-          </Button>
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
             <PencilIcon data-icon="inline-start" />
             {m.common_edit()}
