@@ -1106,9 +1106,7 @@ function RouteComponent() {
                     <TableHead scope="col" className="hidden lg:table-cell">
                       {m.certs_col_renewable()}
                     </TableHead>
-                    <TableHead scope="col" className="text-right">
-                      {m.certs_col_actions()}
-                    </TableHead>
+                    <TableHead scope="col">{m.certs_col_actions()}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1166,8 +1164,8 @@ function RouteComponent() {
                         <TableCell className="hidden lg:table-cell">
                           {cert.renewable ? m.common_yes() : m.common_no()}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-2">
+                        <TableCell>
+                          <div className="flex justify-start gap-2">
                             <Button type="button" size="sm" variant="ghost" onClick={() => setSwitchTarget(cert)}>
                               {m.certs_switch()}
                             </Button>
